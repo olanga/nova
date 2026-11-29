@@ -12,7 +12,9 @@ import {
     userCustomDrills,
     currentDrills,
     saveDrillsToStorage,
-    selectedLevel 
+    selectedLevel,
+    countdownSeconds,
+    setCountdownSeconds
 } from './state.js';
 
 import { 
@@ -43,7 +45,8 @@ import {
     startDrillSequence, 
     stopRun, 
     togglePause,
-    skipCountdown // <--- ADDED IMPORT
+    skipCountdown, // <--- ADDED IMPORT
+    handleVisibilityChange
 } from './runner.js';
 
 import { downloadDrill } from './cloud.js';
@@ -87,6 +90,15 @@ function setupEventListeners() {
         };
     }
 
+    // --- Start countdown setting (0 - 5 s, saved to localStorage) ---
+    const inputCountdown = document.getElementById('input-countdown');
+    if (inputCountdown) {
+        inputCountdown.value = countdownSeconds;
+        inputCountdown.onchange = (e) => {
+            e.target.value = setCountdownSeconds(e.target.value);
+        };
+    }
+
     // --- NEW: Tap to Skip Countdown ---
     const runDisplay = document.getElementById('run-display');
     if (runDisplay) {
@@ -115,6 +127,9 @@ function setupEventListeners() {
         updateStatsUI();
     });
     
+    // --- Screen Wake Lock: re-acquire when the tab becomes visible again ---
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     document.addEventListener('connection-changed', () => {
         updateDrillButtonStates();
         const editorModal = document.getElementById('editor-modal');
@@ -128,6 +143,14 @@ function setupEventListeners() {
 // --- Window Binding for HTML Compatibility ---
 
 window.toggleMenu = toggleMenu;
+
+// Show or hide the on-page debug log (useful for Bluetooth problems on phones)
+window.toggleDebugLog = () => {
+    const box = document.getElementById('log');
+    if (box) box.style.display = (box.style.display === 'block') ? 'none' : 'block';
+    const menu = document.getElementById('theme-menu');
+    if (menu) menu.classList.remove('open');
+};
 window.setTheme = setTheme;
 window.switchTab = switchTab;
 

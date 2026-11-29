@@ -24,7 +24,8 @@ This tool can be used as a replacement for the original app, removing the requir
 
 **Requirements:**
 
-  * Chrome, Cromite or any other Chromium-based browser. iPhone is not supported as it uses Webkit browser engine.
+  * **Android / desktop:** Chrome, Cromite or any other Chromium-based browser.
+  * **iPhone / iPad:** Only with [Bluefy](https://apps.apple.com/app/id1492822055) browser.
 
 ## Features
 
@@ -33,7 +34,9 @@ This tool can be used as a replacement for the original app, removing the requir
   * **Fully customizable drills** Add and remove drills and balls. Share, export and import settings.
   * **Data Persistence:** Settings and drills saved to browser local storage.
   * **Themes:** 4 options, including dark mode.
-  * **Stratistics:**  accumulated counters (total balls/drills).<br>
+  * **Stratistics:**  accumulated counters (total balls/drills).
+  * **Start countdown:** Set the countdown before a drill starts (0-5 seconds) in the menu. At 0 the drill starts immediately.
+  * **Screen stays on:** The screen is kept awake while a drill is running (if the browser supports it).<br>
 
 
 **Drill Management**
@@ -49,7 +52,7 @@ This tool can be used as a replacement for the original app, removing the requir
 
 **Editor Tools**
 
-  * **Drill Editor:** Long-press drill button to access. Supports deletion, "save as", and testing entire sequences.
+  * **Drill Editor:** Long-press drill button to access. Supports deletion, "save as", and testing entire sequences (the test drill plays in a loop until you press STOP).
   * **Ball Editor:** Add/remove balls, adjust sequence, rename drills, and test single balls without saving.
 
 ## Custom Drills (CSV)
@@ -75,7 +78,7 @@ B;1;Drill B1;7.5;5;back;50;5;60;1
 | **Speed** | ball speed | 0 - 10 | 0.5 |
 | **Spin** | ball spin | 0 - 10 | 0.5 |
 | **Height** | Ball height | -50 (down) to 100 (up) | 1 |
-| **Drop** | Drop point | -10 (right) to 10 (left) | 0.5 |
+| **Drop** | Drop point | -10 (left) to 10 (right) | 0.5 |
 | **bpm** | balls/minute | 30 - 90 | 1 |
 | **Reps** | Repetitions | 1 - 200 | 1 |
 
@@ -89,6 +92,8 @@ Spinsight measurements: [Wiki](https://github.com/olanga/nova/wiki/Spinsight-mea
 Based on findings by [smee](https://github.com/smee/nova-s-custom-drills) and plunder.
 
 PWA version 2.3a created by [Griizly](https://griizly.github.io/nova/)
+
+Screen Wake Lock based on a pull request by [elton-bt](https://github.com/elton-bt). iOS/Bluefy support based on a pull request by [Martijn Zuidweg](https://github.com/mzuidweg).
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/E1E21PUFEQ)
 

@@ -1,13 +1,51 @@
-import { currentDrills, selectedLevel, runMode, appStats, setLastPlayed } from './state.js';
+import { currentDrills, selectedLevel, runMode, appStats, setLastPlayed, countdownSeconds } from './state.js';
 import { sendPacket, packBall, bleState } from './bluetooth.js';
 import { log, showToast, clamp, toggleBodyScroll } from './utils.js';
 import { updateStatsUI, updateLastPlayedHighlight } from './ui.js';
 
 let isRunning = false;
 let isPaused = false;
+let isTestMode = false; // true while the editor's "Test drill" loop is running
 let currentCount = 0;
 let targetCount = 0;
 let remainingTime = 0;
+
+// --- Screen Wake Lock: keeps the screen on while a drill is running ---
+let wakeLockSentinel = null;
+
+export async function requestWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    try {
+        if (!wakeLockSentinel || wakeLockSentinel.released) {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+            wakeLockSentinel.addEventListener('release', () => {
+                log("Wake Lock released");
+            });
+            log("Wake Lock acquired");
+        }
+    } catch (err) {
+        log("Wake Lock error: " + err.message);
+    }
+}
+
+export async function releaseWakeLock() {
+    if (wakeLockSentinel) {
+        try {
+            await wakeLockSentinel.release();
+        } catch (err) {
+            log("Wake Lock release error: " + err.message);
+        } finally {
+            wakeLockSentinel = null;
+        }
+    }
+}
+
+// The browser drops the lock when the tab is hidden; take it again when visible
+export function handleVisibilityChange() {
+    if (document.visibilityState === 'visible' && isRunning && !isPaused) {
+        requestWakeLock();
+    }
+}
 
 // Timers
 let pauseTimer = null;
@@ -21,6 +59,7 @@ let activeDrillRandom = false;
 // UI Elements (Cached for performance)
 const ui = {
     overlay: document.getElementById('run-overlay'),
+    testOverlay: document.getElementById('test-overlay'),
     display: document.getElementById('run-display'),
     label: document.getElementById('run-label'),
     progress: document.getElementById('run-progress'),
@@ -48,6 +87,7 @@ export function startDrillSequence(drillName) {
     
     activeDrillParams = executableSteps;
     activeDrillRandom = !!currentDrills[drillName].random;
+    isTestMode = false;
     
     // --- NEW: SAVE LAST PLAYED STATE ---
     setLastPlayed(drillName);
@@ -56,8 +96,17 @@ export function startDrillSequence(drillName) {
     // --- LOCK SCROLL ON START ---
     toggleBodyScroll(true);
     ui.overlay.classList.add('open');
+    requestWakeLock();
     
-    let count = 4;
+    // Countdown 0 = no countdown: show GO! and start the drill immediately
+    if (countdownSeconds === 0) {
+        ui.display.textContent = "GO!";
+        beginDrillExecution();
+        return;
+    }
+
+    // Start countdown length is user-configurable (menu setting, 1-5 s)
+    let count = countdownSeconds;
     ui.display.textContent = count;
     ui.label.textContent = "GET READY";
     ui.btnPause.style.display = 'none';
@@ -67,7 +116,7 @@ export function startDrillSequence(drillName) {
     void ui.progress.offsetWidth; 
     
     requestAnimationFrame(() => {
-        ui.progress.style.transition = 'stroke-dashoffset 4s linear';
+        ui.progress.style.transition = `stroke-dashoffset ${countdownSeconds}s linear`;
         ui.progress.style.strokeDashoffset = '565'; 
     });
 
@@ -82,6 +131,32 @@ export function startDrillSequence(drillName) {
             startTimeout = setTimeout(beginDrillExecution, 800);
         }
     }, 1000);
+}
+
+// --- TEST DRILL: plays the drill from the editor endlessly until STOP ---
+export function startTestRun(drillSteps, isRandom) {
+    const executableSteps = drillSteps.filter(step => {
+        const isActive = step[0][6];
+        return isActive === undefined || isActive === 1;
+    });
+
+    if (executableSteps.length === 0) {
+        showToast("No active balls to test");
+        return;
+    }
+
+    activeDrillParams = executableSteps;
+    activeDrillRandom = !!isRandom;
+    isTestMode = true;
+    isRunning = true;
+    isPaused = false;
+
+    toggleBodyScroll(true);
+    if (ui.testOverlay) ui.testOverlay.classList.add('open');
+    requestWakeLock();
+
+    // No countdown, no statistics: start right away
+    runIteration();
 }
 
 export function beginDrillExecution() {
@@ -134,7 +209,7 @@ export function beginDrillExecution() {
 async function runIteration() {
     if(!isRunning || isPaused) return;
 
-    if (runMode === 'reps') {
+    if (!isTestMode && runMode === 'reps') {
         const remaining = targetCount - currentCount;
         ui.display.textContent = remaining;
         
@@ -178,10 +253,12 @@ async function runIteration() {
         balls.push(packBall(...tempBall));
     });
 
-    // --- FIX: Only increment BALLS here ---
-    appStats.balls += balls.length;
-    localStorage.setItem('nova_stats', JSON.stringify(appStats));
-    updateStatsUI();
+    // --- FIX: Only increment BALLS here (not in test mode) ---
+    if (!isTestMode) {
+        appStats.balls += balls.length;
+        localStorage.setItem('nova_stats', JSON.stringify(appStats));
+        updateStatsUI();
+    }
     // --------------------------------------
 
     const packet = buildPacket(balls);
@@ -189,10 +266,17 @@ async function runIteration() {
 }
 
 // Callback from bluetooth.js when robot finishes
+// True while a countdown or a drill (normal or test) is on screen
+export function isRunActive() {
+    return isRunning
+        || ui.overlay.classList.contains('open')
+        || !!(ui.testOverlay && ui.testOverlay.classList.contains('open'));
+}
+
 export function handleDone() {
     if(!isRunning) return;
     
-    if (runMode === 'reps' && currentCount >= targetCount) {
+    if (!isTestMode && runMode === 'reps' && currentCount >= targetCount) {
         stopRun();
         return;
     }
@@ -201,6 +285,8 @@ export function handleDone() {
     const pauseMs = (isNaN(pauseInput) ? 1.0 : pauseInput) * 1000;
 
     if (!isPaused) {
+         // A repeated "done" notification must not schedule a second iteration
+         clearTimeout(pauseTimer);
          pauseTimer = setTimeout(() => { 
              if(isRunning && !isPaused) runIteration(); 
          }, pauseMs);
@@ -210,6 +296,7 @@ export function handleDone() {
 export function togglePause() {
     if (isPaused) {
         isPaused = false;
+        requestWakeLock();
         ui.btnPause.textContent = "PAUSE";
         ui.btnPause.classList.remove('pulse-anim');
         
@@ -220,6 +307,7 @@ export function togglePause() {
         runIteration(); 
     } else {
         isPaused = true;
+        releaseWakeLock();
         ui.btnPause.textContent = "RESUME";
         ui.btnPause.classList.add('pulse-anim');
         clearTimeout(pauseTimer);
@@ -236,17 +324,22 @@ export function togglePause() {
 export function stopRun() {
     isRunning = false;
     isPaused = false;
+    isTestMode = false;
+    releaseWakeLock();
     clearInterval(countdownTimer);
     clearInterval(runTimer);
     clearTimeout(pauseTimer);
     clearTimeout(startTimeout); // --- ADDED: Clear start delay on stop
     
-    // --- UNLOCK SCROLL ON STOP ---
-    toggleBodyScroll(false);
+    // --- UNLOCK SCROLL ON STOP (stay locked if the editor is still open) ---
+    const editorOpen = document.getElementById('editor-modal')?.classList.contains('open');
+    toggleBodyScroll(!!editorOpen);
     ui.overlay.classList.remove('open');
+    if (ui.testOverlay) ui.testOverlay.classList.remove('open');
     document.querySelectorAll('.btn-drill').forEach(b => b.classList.remove('running'));
     
-    sendPacket([0x80,1,0,1]); // Stop command
+    // Stop command (rejects if the robot is already disconnected)
+    sendPacket([0x80,1,0,1]).catch(() => {});
     log("Drill Stopped");
 }
 

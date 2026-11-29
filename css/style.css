@@ -181,6 +181,23 @@ h1 {
     color: var(--primary); 
 }
 
+.menu-setting { justify-content: space-between; gap: 8px; cursor: default; }
+.menu-setting:hover { background: transparent; color: var(--text); }
+.menu-setting label { cursor: default; white-space: nowrap; }
+/* .theme-menu prefix: must outrank the general input[type="number"] rule further down */
+.theme-menu .menu-setting input {
+    width: 48px;
+    flex: 0 0 auto;
+    padding: 4px 6px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-align: center;
+}
+
 .color-preview { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 .reset-item { color: var(--danger); }
 .reset-item:hover { background: rgba(214, 48, 49, 0.1); color: var(--danger); }
@@ -463,17 +480,6 @@ input[type="number"]:disabled { opacity: 0.5; cursor: not-allowed; color: var(--
 }
 
 /* --- FOOTER & LOGS --- */
-#status-text { 
-    text-align: center; 
-    font-size: 0.8rem; 
-    color: var(--primary); 
-    font-weight: 700; 
-    height: 20px; 
-    margin-bottom: 5px; 
-    letter-spacing: 0.5px; 
-    text-transform: uppercase; 
-}
-
 .log-box { 
     margin-top: 10px; 
     background: #2d3436; 

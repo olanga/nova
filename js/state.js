@@ -38,6 +38,28 @@ export function setLastPlayed(key) {
 }
 // ------------------------------
 
+// --- Start Countdown Setting (0 - 5 s, 0 = start immediately) ---
+export const COUNTDOWN_MIN = 0;
+export const COUNTDOWN_MAX = 5;
+export const COUNTDOWN_DEFAULT = 5;
+
+function sanitizeCountdown(val) {
+    val = Math.round(parseFloat(val));
+    if (isNaN(val)) return COUNTDOWN_DEFAULT;
+    return Math.max(COUNTDOWN_MIN, Math.min(COUNTDOWN_MAX, val));
+}
+
+export let countdownSeconds = sanitizeCountdown(
+    localStorage.getItem('nova_countdown') ?? COUNTDOWN_DEFAULT
+);
+
+export function setCountdownSeconds(val) {
+    countdownSeconds = sanitizeCountdown(val);
+    localStorage.setItem('nova_countdown', countdownSeconds);
+    return countdownSeconds;
+}
+// ------------------------------------------
+
 export function initData() {
     const savedTheme = localStorage.getItem('nova_theme_pref');
     if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);

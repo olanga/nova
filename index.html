@@ -20,11 +20,11 @@
     <div id="theme-menu" class="theme-menu">
         <div class="menu-title">Drill</div>
         <div class="theme-item" onclick="window.handleDownloadDialog()">
-            <span class="color-preview" style="background:#0984e3"></span> Download Drill
+            Download Drill
         </div>
         
-        <div class="theme-item" onclick="exportCustomDrills()"><span class="color-preview" style="background:var(--text)"></span> Export Drills</div>
-        <div class="theme-item" onclick="document.getElementById('csv-input').click()"><span class="color-preview" style="background:var(--text)"></span> Import Drills</div>
+        <div class="theme-item" onclick="exportCustomDrills()">Export Drills</div>
+        <div class="theme-item" onclick="document.getElementById('csv-input').click()">Import Drills</div>
         
         <div style="border-top: 1px solid var(--border); margin: 5px 0;"></div>
         <div class="menu-title">Theme</div>
@@ -34,7 +34,15 @@
         <div class="theme-item" onclick="setTheme('night')"><span class="color-preview" style="background:#2d3436"></span> Dark</div>
         
         <div style="border-top: 1px solid var(--border); margin: 5px 0;"></div>
-        
+        <div class="menu-title">Settings</div>
+        <div class="theme-item menu-setting">
+            <label for="input-countdown">Countdown (s)</label>
+            <input type="number" id="input-countdown" min="0" max="5" step="1" value="5" inputmode="numeric">
+        </div>
+        <div class="theme-item" onclick="window.toggleDebugLog()">Show/hide debug log</div>
+
+        <div style="border-top: 1px solid var(--border); margin: 5px 0;"></div>
+
         <div class="theme-item" onclick="resetStats()">Reset Statistics</div>
         <div class="theme-item reset-item" onclick="factoryReset()">Factory Reset</div>
 
@@ -45,8 +53,7 @@
     <input type="file" id="csv-input" accept=".csv" style="display:none" onchange="handleCSVUpload(event)">
 
     <div class="settings-card">
-        <div id="status-text">Disconnected</div>
-        <button id="btn-connect" class="btn-connect">Connect</button>
+        <button id="btn-connect" class="btn-connect">Connect to Nova S Pro</button>
 
         <div class="control-group" id="grp-difficulty">
             <div style="text-align:center; font-size:0.65rem; color:var(--text-light); margin-bottom:5px; font-weight:700;">DIFFICULTY LEVEL</div>
@@ -121,7 +128,7 @@
 
     <div class="footer-row">
         <div id="stats-display">Balls: 0 | Drills: 0</div>
-        <div>Version 2.3a</div>
+        <div>Version 2.4.0</div>
     </div>
     
     <div id="log" class="log-box"></div>
@@ -171,7 +178,7 @@
                     <circle class="progress" id="run-progress" cx="100" cy="100" r="90"></circle>
                 </svg>
                 <div class="center-text">
-                    <div class="count-val" id="run-display">4</div>
+                    <div class="count-val" id="run-display">5</div>
                     <div class="status-label" id="run-label">GET READY</div>
                 </div>
             </div>
@@ -179,6 +186,15 @@
                 <button id="btn-pause" class="btn-run-ctrl btn-pause" onclick="togglePause()">PAUSE</button>
                 <button class="btn-run-ctrl btn-stop-run" onclick="stopRun()">STOP</button>
             </div>
+        </div>
+    </div>
+</div>
+
+<div id="test-overlay" class="modal-overlay">
+    <div class="modal" style="background: var(--surface); width: 90%; max-width:450px; padding: 40px 20px; text-align:center;">
+        <div id="test-ui">
+            <div style="font-size:1.4rem; font-weight:800; color:var(--text); margin-bottom:30px; letter-spacing:1px;">TESTING DRILL</div>
+            <button class="btn-run-ctrl btn-stop-run" onclick="stopRun()">STOP</button>
         </div>
     </div>
 </div>

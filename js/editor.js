@@ -3,6 +3,7 @@ import { SPIN_LIMITS, RPM_MIN, RPM_MAX } from './constants.js';
 import { sendPacket, packBall, bleState } from './bluetooth.js';
 import { showToast, clamp, toggleBodyScroll } from './utils.js';
 import { uploadDrill } from './cloud.js';
+import { startTestRun } from './runner.js';
 
 // --- Local State ---
 let tempDrillData = null;
@@ -233,7 +234,7 @@ function renderEditor() {
                             oninput="window.handleEditorInput(${stepIndex}, ${optIndex}, 2, this.value)">
                     </div>
                     <div class="editor-field">
-                        <div class="field-header"><label>Drop</label><span class="range-hint">L/R</span></div>
+                        <div class="field-header"><label>Drop</label><span class="range-hint">&minus;L/+R</span></div>
                         <input type="number" inputmode="decimal" value="${ballParams[3]}" step="0.5" min="-10" max="10"
                             onchange="window.handleEditorInput(${stepIndex}, ${optIndex}, 3, this.value)">
                     </div>
@@ -255,7 +256,7 @@ function renderEditor() {
                 <div class="card-actions">
                      <button class="btn-action btn-act-test" 
                              onclick="window.handleTestBall(${stepIndex}, ${optIndex})" 
-                             ${isConnected && isActive ? '' : 'disabled'}>Test</button>
+                             ${isConnected && isActive ? '' : 'disabled'}>Test Ball</button>
                      <button class="btn-action btn-act-clone" 
                              onclick="window.handleAddVariant(${stepIndex}, ${optIndex})">+ Variant</button>
                      <button class="btn-action btn-act-del" 
@@ -558,44 +559,13 @@ window.handleTestBall = async (stepIdx, optIdx) => {
     catch (e) { console.error(e); showToast("Test Failed"); }
 };
 
-window.handleTestCombo = async () => {
+window.handleTestCombo = () => {
     if (!bleState.isConnected) { showToast("Device not connected"); return; }
     if (!tempDrillData || tempDrillData.length === 0) return;
-    const balls = [];
-    tempDrillData.forEach(stepOptions => {
-        if (stepOptions[0][6] === 0) return;
-        const chosen = stepOptions[0]; 
-        const d = [...chosen];
-        
-        // --- SCATTER LOGIC FOR TEST COMBO ---
-        const scatter = d[10] || 0;
-        if (scatter > 0) {
-            const currentDrop = d[3];
-            const minDrop = currentDrop - scatter;
-            const maxDrop = currentDrop + scatter;
-            const span = maxDrop - minDrop;
-            const steps = Math.floor(span / 0.5);
-            if (steps > 0) {
-                 const randomStep = Math.floor(Math.random() * (steps + 1));
-                 d[3] = clamp(minDrop + (randomStep * 0.5), -10, 10);
-            }
-        }
-        
-        balls.push(packBall(d[0], d[1], d[2], d[3], d[4], 1));
-    });
-    if (balls.length === 0) { showToast("No active balls"); return; }
-    const totalLen = 7 + (balls.length * 24);
-    const buffer = new ArrayBuffer(totalLen);
-    const view = new DataView(buffer);
-    const uint8 = new Uint8Array(buffer);
-    view.setUint8(0, 0x81); view.setUint16(1, 4 + (balls.length * 24), true); 
-    view.setUint8(3, 1);
-    view.setUint16(4, 1, true); 
-    view.setUint8(6, 0);
-    let offset = 7;
-    balls.forEach(b => { uint8.set(b, offset); offset += 24; });
-    try { await sendPacket(uint8); showToast("Testing Drill..."); } 
-    catch (e) { console.error(e); showToast("Test Failed"); }
+
+    // Play the drill endlessly via the runner until the user presses STOP
+    const isRandom = document.getElementById('chk-drill-random')?.checked || false;
+    startTestRun(tempDrillData, isRandom);
 };
 
 window.handleShareDrill = async () => {
