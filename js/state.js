@@ -6,7 +6,7 @@ export let userCustomDrills = { "custom-a": [], "custom-b": [], "custom-c": [] }
 export let drillOrder = JSON.parse(JSON.stringify(CATEGORIES)); 
 export let selectedLevel = 1;
 export let runMode = "reps";
-export let appStats = { balls: 0, drills: 0 };
+export let appStats = { balls: 0, drills: 0, seconds: 0 };
 
 // --- NEW: Session Summary State ---
 let sessionSnapshot = { balls: 0, drills: 0 };
@@ -64,7 +64,7 @@ export function initData() {
     const savedTheme = localStorage.getItem('nova_theme_pref');
     if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
     const savedStats = localStorage.getItem('nova_stats');
-    if (savedStats) { try { appStats = JSON.parse(savedStats); } catch(e){} }
+    if (savedStats) { try { appStats = { balls: 0, drills: 0, seconds: 0, ...JSON.parse(savedStats) }; } catch(e){} }
 
     const savedDrills = localStorage.getItem('custom_drills');
     const userDefaults = localStorage.getItem('user_defaults');
@@ -135,7 +135,7 @@ export function factoryReset() {
 }
 export function resetStats() {
     if(confirm("Reset stats?")) {
-        appStats.balls = 0; appStats.drills = 0;
+        appStats.balls = 0; appStats.drills = 0; appStats.seconds = 0;
         localStorage.setItem('nova_stats', JSON.stringify(appStats));
         showToast("Statistics Reset");
         document.dispatchEvent(new CustomEvent('stats-updated'));

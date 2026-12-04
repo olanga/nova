@@ -356,9 +356,18 @@ export function updateDrillButtonStates() {
     }
 }
 
+// Total training time for the footer: "42 min" or "5h 20m"
+function formatTrainingTime(totalSeconds) {
+    const minutes = Math.floor((totalSeconds || 0) / 60);
+    // \u00A0 = non-breaking space, so a line break can only happen between the three items
+    if (minutes < 60) return `${minutes}\u00A0min`;
+    return `${Math.floor(minutes / 60)}h\u00A0${String(minutes % 60).padStart(2, '0')}m`;
+}
+
 export function updateStatsUI() {
     const el = document.getElementById('stats-display');
-    if(el) el.textContent = `Balls: ${appStats.balls} | Drills: ${appStats.drills}`;
+    // toLocaleString() adds the thousands separator of the user's language (12,430 or 12.430)
+    if(el) el.textContent = `Balls:\u00A0${appStats.balls.toLocaleString()} | Drills:\u00A0${appStats.drills.toLocaleString()} | Time:\u00A0${formatTrainingTime(appStats.seconds)}`;
 }
 
 export function toggleMenu() {
@@ -418,8 +427,8 @@ export function showSessionSummary() {
     const bVal = document.getElementById('sum-balls-val');
     const tVal = document.getElementById('sum-time-val'); // <--- NEW
     
-    if(dVal) dVal.textContent = summary.drills;
-    if(bVal) bVal.textContent = summary.balls;
+    if(dVal) dVal.textContent = summary.drills.toLocaleString();
+    if(bVal) bVal.textContent = summary.balls.toLocaleString();
     if(tVal) tVal.textContent = formatDuration(summary.duration); // <--- NEW
     
     const modal = document.getElementById('summary-modal');

@@ -2,6 +2,9 @@ import { showToast } from './utils.js';
 
 const API_URL = 'https://nova.varandal.de/api/collections/shared_drills/records';
 
+// Host name shown in the share dialog, so the text always matches the real server
+export const SHARE_SERVER_HOST = new URL(API_URL).host;
+
 // Helper: Generate 3 Random Letters + 3 Random Digits
 function generateCode() {
     const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";

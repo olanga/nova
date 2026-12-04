@@ -505,7 +505,9 @@ input[type="number"]:disabled { opacity: 0.5; cursor: not-allowed; color: var(--
     color: var(--text-light); 
     font-weight: 600; 
     padding: 0 5px; 
+    gap: 10px;
 }
+.footer-row .app-version { white-space: nowrap; flex-shrink: 0; }
 
 /* --- SWAP BUTTON (Between Balls) --- */
 .swap-zone {
@@ -945,18 +947,35 @@ input[type="number"]:disabled { opacity: 0.5; cursor: not-allowed; color: var(--
 /* Share Button */
 .btn-header-share {
     background: transparent;
-    border: none;
+    border: 1.5px solid var(--primary);
     color: var(--primary);
     cursor: pointer;
-    padding: 5px;
+    padding: 6px 13px 6px 10px;
+    border-radius: 20px;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.2s;
+    gap: 7px;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    transition: background 0.2s, opacity 0.2s;
     flex-shrink: 0;
 }
-.btn-header-share:hover { transform: scale(1.1); color: var(--text); }
-.btn-header-share svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn-header-share:hover { background: var(--primary-dim); }
+.btn-header-share:disabled { opacity: 0.5; cursor: wait; }
+.btn-header-share svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* --- SHARE DIALOGS --- */
+.share-body { display:flex; flex-direction:column; gap:12px; padding-top:10px; text-align:center; color:var(--text); }
+.share-body p { margin:0; font-size:0.85rem; line-height:1.4; color:var(--text-light); }
+.share-body p b { color:var(--text); }
+.share-drill-name { font-size:1.1rem; font-weight:800; color:var(--text); word-break:break-word; }
+.share-code {
+    font-size:2.4rem; font-weight:800; letter-spacing:6px; text-indent:6px;
+    color:var(--primary); user-select:all; -webkit-user-select:all;
+    border:1px solid var(--border); border-radius:14px; padding:12px 0;
+}
 
 /* --- MODAL FOOTER --- */
 .modal-footer { 

@@ -56,6 +56,22 @@ let startTimeout = null; // --- ADDED: Track the start delay
 let activeDrillParams = null;
 let activeDrillRandom = false;
 
+// --- TRAINING TIME: counts only while a drill is really running (not countdown, pause or test mode) ---
+let activeSince = 0;
+
+function startActiveClock() {
+    if (!isTestMode && !activeSince) activeSince = Date.now();
+}
+
+function stopActiveClock() {
+    if (!activeSince) return;
+    const seconds = (Date.now() - activeSince) / 1000;
+    activeSince = 0;
+    appStats.seconds = (appStats.seconds || 0) + seconds;
+    localStorage.setItem('nova_stats', JSON.stringify(appStats));
+    updateStatsUI();
+}
+
 // UI Elements (Cached for performance)
 const ui = {
     overlay: document.getElementById('run-overlay'),
@@ -162,6 +178,7 @@ export function startTestRun(drillSteps, isRandom) {
 export function beginDrillExecution() {
     isRunning = true;
     isPaused = false;
+    startActiveClock();
     
     // --- FIX: Increment Drill Count ONCE per session, not per rep ---
     appStats.drills += 1;
@@ -228,6 +245,7 @@ async function runIteration() {
     }
 
     const balls = [];
+    let ballsThrown = 0; // a step with REPS 3 makes the robot throw 3 balls
     sequence.forEach((stepOptions, i) => {
         const chosenOption = stepOptions[Math.floor(Math.random() * stepOptions.length)];
         const tempBall = [...chosenOption];
@@ -251,11 +269,13 @@ async function runIteration() {
 
         log(`TX Ball ${i+1}: ${tempBall.join(' ')}`);
         balls.push(packBall(...tempBall));
+        const reps = Number(tempBall[5]);
+        ballsThrown += Number.isFinite(reps) ? reps : 1;
     });
 
     // --- FIX: Only increment BALLS here (not in test mode) ---
     if (!isTestMode) {
-        appStats.balls += balls.length;
+        appStats.balls += ballsThrown;
         localStorage.setItem('nova_stats', JSON.stringify(appStats));
         updateStatsUI();
     }
@@ -296,6 +316,7 @@ export function handleDone() {
 export function togglePause() {
     if (isPaused) {
         isPaused = false;
+        startActiveClock();
         requestWakeLock();
         ui.btnPause.textContent = "PAUSE";
         ui.btnPause.classList.remove('pulse-anim');
@@ -307,6 +328,7 @@ export function togglePause() {
         runIteration(); 
     } else {
         isPaused = true;
+        stopActiveClock();
         releaseWakeLock();
         ui.btnPause.textContent = "RESUME";
         ui.btnPause.classList.add('pulse-anim');
@@ -322,6 +344,7 @@ export function togglePause() {
 }
 
 export function stopRun() {
+    stopActiveClock();
     isRunning = false;
     isPaused = false;
     isTestMode = false;
