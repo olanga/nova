@@ -1,30 +1,26 @@
-# Nova S Pro Drill Control
+# Nova Drill Control 3
 
-A pretty web client for the Nova S Pro table tennis robot. 
+A pretty web client for the Nova S Pro table tennis robot.
 This tool can be used as a replacement for the original app, removing the requirements for server connectivity and user login.
 
-| Main | Editor | Countdown |
+**Version 3 is a complete rework:** drills now live in **collections** that you can create, rename, reorder, share and back up, a live **session card** shows your training while you are connected, and the **statistics** show your training time per week and month.
+
+| Home | Collection | Drill editor |
 | :---: | :---: | :---: |
-| <img src="./images/main.png" width="300"> | <img src="./images/editor.png" width="300"> | <img src="./images/countdown.png" width="300"> |
+| <img src="./images/home-connected.png" width="250"> | <img src="./images/collection-own.png" width="250"> | <img src="./images/editor.png" width="250"> |
 
 ## Usage
 
 **Online/Offline:**
 
   * Visit: [https://olanga.github.io/nova/](https://olanga.github.io/nova/)
-  * Self hosting: https is required
+  * Self hosting (https is required)
 
 **Install as app (PWA):**
 
-  * The page can be installed like an app and also opens without an internet connection (Bluetooth to the robot still works offline).
-  * **Android / Chrome:** menu ⋮ → *Install app* (or *Add to Home screen*).
-  * **Desktop Chrome / Edge:** install icon in the address bar.
-  * **iPhone / iPad (Bluefy):** use the browser's *Add to Home Screen* function if it offers one, otherwise just keep the page as a bookmark.
+  * The page can be installed like an app and also opens without an internet connection (Bluetooth to the robot works offline too).
+  * **Android / Chrome:** menu ⋮ → *Install app* (or *Add to Home screen*). **Desktop Chrome / Edge:** install icon in the address bar.
   * When online the newest version is always loaded; the saved copy is only used when there is no connection.
-
-**Local:**
-
-  * Download repository files and host locally (e.g., `python3 -m http.server`).
 
 **Docker:**
 
@@ -35,50 +31,120 @@ This tool can be used as a replacement for the original app, removing the requir
   * **Android / desktop:** Chrome, Cromite or any other Chromium-based browser.
   * **iPhone / iPad:** Only with [Bluefy](https://apps.apple.com/app/id1492822055) browser.
 
-## Features
+**Upgrading from version 2:** nothing to do. On the first start your v2 drills (Custom A/B/C, edited Basic/Combined/Complex drills), statistics, theme and countdown are copied into version 3. Your v2 data is only read, never deleted.
 
-**General**
+## Walkthrough
 
-  * **Fully customizable drills** Add and remove drills and balls. Share, export and import settings.
-  * **Data Persistence:** Settings and drills saved to browser local storage.
-  * **Themes:** 4 options, including dark mode.
-  * **Statistics:** accumulated counters at the bottom of the main screen: total balls, drills and training time (with thousands separators). Can be reset in the menu.
-  * **Session summary:** after disconnecting from the robot a summary shows the balls, drills and time of that session.
-  * **Start countdown:** Set the countdown before a drill starts (0-5 seconds) in the menu. At 0 the drill starts immediately.
-  * **Screen stays on:** The screen is kept awake while a drill is running (if the browser supports it).
-  * **Works offline:** installable as PWA, see above.<br>
+### 1. Home: connect and pick a collection
 
+Press **Connect to Nova S Pro** and choose the robot in the Bluetooth list. The three Nova collections **Basic**, **Combined** and **Complex** are always there, followed by **Imported drills** and your own collections (up to 50). The number on each row is the drill count. Tap a collection to open it, drag the handle on the right to reorder, and use **New collection** to add one. The totals at the bottom (balls, drills, training time) are kept across sessions.
 
-**Drill Management**
+| Disconnected | Connected |
+| :---: | :---: |
+| <img src="./images/home.png" width="250"> | <img src="./images/home-connected.png" width="250"> |
 
-  * **Edit & Create:** Modify pre-programmed drills or create custom ones (Groups A, B, C).
-  * **Sharing:** Import/export via CSV or share online specific drills using codes.
-  * **Randomization:** Randomize ball sequences or configure multiple variants of a single ball.
-  * **Scatter:** Randomize drop point (DP) of a single ball. Configured DP +/- scatter value.
-  * **Drag-and-Drop Management:** Easily reorder drill sequences or move drills between categories using drag-and-drop.
-  * **Controls:** Set drill duration (time or repetitions), pause/stop, and countdown timers.
-  * **Tap to skip:** Starting countdown timer can be skipped by tapping on it.<br>
+### 2. Session card and training goal
 
+While you are connected, a **This session** card shows the balls, drills and **real training time** of the current session (the clock only runs while a drill is actually running, not during the countdown, pauses or test mode). The card disappears when you disconnect or the Bluetooth connection drops.
 
-**Editor Tools**
+Optionally set a **session goal** in the Settings (minutes, 0 = no goal). A progress bar fills up, and when the goal is reached the Training tile turns green and a **signal tone** plays (plus a short vibration on Android), even in the middle of a drill. The drill is not stopped.
 
-  * **Drill Editor:** Long-press drill button to access. Supports deletion, "save as", and testing entire sequences (the test drill plays in a loop until you press STOP).
-  * **Ball Editor:** Add/remove balls, adjust sequence, rename drills, and test single balls without saving.
+| Goal reached | Session summary |
+| :---: | :---: |
+| <img src="./images/goal-reached.png" width="250"> | <img src="./images/summary.png" width="250"> |
 
-## Custom Drills (CSV)
+When you disconnect, a **Session Summary** shows drills, balls and training time of that session.
 
-Drills can be imported via CSV. Each category (A, B, C) holds 100 drills; each drill holds 20 balls. Variant balls (pseudo-randomness) share the same ball number.
+### 3. Inside a collection
 
-**CSV Format:** `Set;Ball;Name;Speed;Spin;Type;Height;Drop;BPM;Reps`
+Tap a drill to start it. Every collection remembers its own settings: **Reps** (count) or **Time** (seconds), the **pause** between repetitions (seconds), and for the Nova collections the **difficulty level** 1-3. The drill you played last is highlighted.
+
+| Nova collection | Own collection |
+| :---: | :---: |
+| <img src="./images/collection-nova.png" width="250"> | <img src="./images/collection-own.png" width="250"> |
+
+  * **Long press** a drill to open the drill editor.
+  * **Drag** the ≡ handle on the right of a drill to reorder drills.
+  * **Swipe left** to delete a drill (asks for confirmation). Nova drills cannot be deleted.
+  * **Pencil / tap on the name** renames your own collections and drills.
+  * The **share button** (top right) exports the whole collection, see "Share and back up".
+
+### 4. Running a drill
+
+After the start countdown (0-5 seconds, tap it to skip) the drill runs. You can **pause** and **stop** at any time. The screen is kept awake while a drill is running (if the browser supports it).
+
+| Countdown | Running |
+| :---: | :---: |
+| <img src="./images/countdown.png" width="250"> | <img src="./images/running.png" width="250"> |
+
+### 5. Drill editor
+
+Long press a drill to edit it. Each drill is a sequence of balls:
+
+  * **Speed, spin, height, drop point, BPM and reps** for every ball, with the rotation **top** or **back**.
+  * **Scatter:** randomizes the drop point of a ball by +/- the scatter value.
+  * **+ Variant:** adds a second version of a ball. Each time the drill repeats, one of the variants of that ball is picked at random.
+  * **Random** (switch at the top): shuffles the order of the balls in every repetition. Drills with Random on are marked with an **R** in the list.
+  * **Test ball / Test drill:** try a single ball or the whole sequence without saving (the test drill loops until you press STOP).
+  * **Save**, **Save as** (copy into another or a new collection), **Delete**, and **Share drill** (6-character code, see below).
+  * Leaving with unsaved changes asks before discarding them.
+
+<img src="./images/editor.png" width="250">
+
+### 6. Share and back up
+
+  * **Share a drill by code:** in the drill editor press *Share drill*. The drill is uploaded to the sharing server and you get a 6-character code. Others use **Settings → Import by code**; the drill lands in **Imported drills**.
+  * **Share a collection:** the share button on top of a collection exports it as a CSV file (share sheet on phones and tablets, download on a computer).
+  * **Backup to CSV / Import from CSV:** in the Settings. The backup contains all your own collections and drills. Import only **adds**: new collections are created, drills are added to existing ones, nothing is deleted or overwritten.
+
+### 7. Settings
+
+Open the Settings with the gear icon on the home screen.
+
+<img src="./images/settings.png" width="250">
+
+  * **Import & backup:** import by code, import from CSV, backup to CSV.
+  * **Theme:** Standard, Ocean, Forest, Dark.
+  * **Countdown:** start delay before a drill, 0-5 seconds (0 = start immediately).
+  * **Session goal:** training goal in minutes with signal tone, empty or 0 = off (max 999).
+  * **Remote button (experimental, off by default):** use a game controller (for example an Xbox Wireless Controller) as a remote. Pair it in the phone's Bluetooth settings first. Any button pauses or resumes a running drill, and skips the countdown. With no drill running nothing happens, and the app page has to stay open and in front. Tested with Chrome on Android.
+  * **Debug log:** shows the Bluetooth log at the bottom of the page, useful for bug reports.
+  * **Statistics:** your training time per week and month (see below).
+  * **Reset statistics / Factory reset:** both ask for confirmation. Reset statistics sets balls, drills and training time to zero and deletes the training history. Factory reset deletes all your own collections and drills, resets the Nova collections and the statistics.
+  * **About:** version, safety notice and link to GitHub.
+
+### 8. Statistics
+
+Open **Settings → Statistics** to see how much you have trained. It works without a robot connection.
+
+| Last 7 days | Last 12 weeks |
+| :---: | :---: |
+| <img src="./images/statistics.png" width="250"> | <img src="./images/statistics-weeks.png" width="250"> |
+
+  * **Tiles:** training time for this week, last week, this month and last month. *This week* is compared with last week (▲ more, ▼ less); the other tiles show the number of training days.
+  * **Chart:** switch between **7 days** (one bar per day, today highlighted) and **12 weeks** (one bar per week, the current week highlighted). The number on a bar is the training time in minutes.
+  * Only the time a drill is really running counts: no countdown, no pause, no test drill. Weeks start on Monday.
+  * The history is saved on the device (in the browser) and starts with this version, so earlier training does not appear. **Reset statistics** and **Factory reset** delete it.
+
+## CSV format
+
+Collections can be exported and imported as CSV, one row per ball. Rows with the same ball number are variants of one step.
+
+**CSV Format:** `Collection;Ball;Name;Speed;Spin;Type;Height;Drop;BPM;Reps;Active;Scatter;Random`
 
 **Example:**
 
 ```csv
-A;1;Drill A2;7.5;5;top;50;-5;60;1
-A;2;Drill A2;7.5;5;back;50;-5;30;1
-B;1;Drill B1;7.5;5;top;50;-5;60;1
-B;1;Drill B1;7.5;5;back;50;5;60;1
+Collection;Ball;Name;Speed;Spin;Type;Height;Drop;BPM;Reps;Active;Scatter;Random
+Footwork;1;Wide forehand;7;6;top;45;8;60;1;1;0;0
+Footwork;2;Wide forehand;7;6;top;45;-8;60;1;1;0;0
+Footwork;1;Falkenberg;6.5;5;top;40;7;60;1;1;0;1
+Footwork;2;Falkenberg;6.5;5;top;40;-7;60;1;1;0;1
 ```
+
+  * A collection that does not exist yet is created, up to 50 collections and 100 drills per collection.
+  * For the Nova collections the level is part of the drill name, for example `Push(B) (Lvl 2)`.
+  * Version 2 files (`Set;Ball;Name;Speed;Spin;Type;Height;Drop;BPM;Reps` with the sets A, B, C) can still be imported: they become the collections Custom A, B and C.
 
 ## Technical Parameters
 
@@ -91,7 +157,11 @@ B;1;Drill B1;7.5;5;back;50;5;60;1
 | **Drop** | Drop point | -10 (left) to 10 (right) | 0.5 |
 | **bpm** | balls/minute | 30 - 90 | 1 |
 | **Reps** | Repetitions | 1 - 200 | 1 |
+| **Scatter** | random drop point variation | see editor | - |
 
+## Disclaimer
+
+Unofficial community project, not affiliated with or endorsed by the manufacturer of the Nova S Pro. **Use at your own risk.** Always check the robot's position and settings before you start a drill. The developer accepts no responsibility for damage or injury of any kind.
 
 ## Credits & Support
 
@@ -101,10 +171,6 @@ Spinsight measurements: [Wiki](https://github.com/olanga/nova/wiki/Spinsight-mea
 
 Based on findings by [smee](https://github.com/smee/nova-s-custom-drills) and plunder.
 
-PWA version 2.3a created by [Griizly](https://griizly.github.io/nova/). Offline/install support (service worker, icons) added in 2.4.1.
-
 Screen Wake Lock based on a pull request by [elton-bt](https://github.com/elton-bt). iOS/Bluefy support based on a pull request by [Martijn Zuidweg](https://github.com/mzuidweg).
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/E1E21PUFEQ)
-
-

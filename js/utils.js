@@ -23,12 +23,16 @@ export function showToast(text) {
         if (toastTimer) clearTimeout(toastTimer);
         
         t.textContent = text;
+        // Long messages (e.g. the CSV import result) get a bigger box and stay longer; tap to close
+        const long = text.length > 45;
+        t.classList.toggle('long', long);
         t.classList.add('show');
-        
+        t.onclick = () => { t.classList.remove('show'); if (toastTimer) clearTimeout(toastTimer); toastTimer = null; };
+
         toastTimer = setTimeout(() => {
             t.classList.remove('show');
             toastTimer = null;
-        }, 2500);
+        }, long ? Math.min(12000, 4000 + text.length * 60) : 2500);
     }
 }
 
@@ -120,4 +124,84 @@ export function formatDuration(ms) {
     }
     
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
+
+// In-page text dialog (replacement for prompt()). Resolves with the entered text, or null if cancelled.
+// validate(text) may return an error string to keep the dialog open and show the message inline.
+// Closing blurs the input explicitly so the on-screen keyboard disappears on mobile.
+export function askText({ title, value = '', max = 40, ok = 'OK', placeholder = '', validate = null }) {
+    const modal = document.getElementById('text-modal');
+    const input = document.getElementById('text-modal-input');
+    const err = document.getElementById('text-modal-error');
+    const okBtn = document.getElementById('text-modal-ok');
+    const cancelBtn = document.getElementById('text-modal-cancel');
+    const xBtn = document.getElementById('text-modal-x');
+    document.getElementById('text-modal-title').textContent = title;
+    okBtn.textContent = ok;
+    input.maxLength = max;
+    input.placeholder = placeholder;
+    input.value = value;
+    err.textContent = '';
+    modal.classList.add('open');
+    setTimeout(() => { input.focus(); const n = input.value.length; input.setSelectionRange(n, n); }, 50);
+
+    return new Promise(resolve => {
+        const finish = (result) => {
+            input.blur();
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+            modal.classList.remove('open');
+            okBtn.onclick = cancelBtn.onclick = xBtn.onclick = input.onkeydown = input.oninput = null;
+            resolve(result);
+        };
+        const submit = () => {
+            const text = input.value.trim();
+            const msg = validate ? validate(text) : null;
+            if (msg) { err.textContent = msg; return; }
+            finish(text);
+        };
+        okBtn.onclick = submit;
+        cancelBtn.onclick = xBtn.onclick = () => finish(null);
+        input.oninput = () => { err.textContent = ''; };
+        input.onkeydown = (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); submit(); }
+            else if (e.key === 'Escape') finish(null);
+        };
+    });
+}
+
+// --- Signal tone (Web Audio, no sound file needed) ---
+// Browsers only allow sound after a tap on the page, so the audio context is unlocked by the first touch.
+let audioCtx = null;
+
+export function unlockAudio() {
+    try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) { /* no sound available */ }
+}
+
+// Rising four-note chime followed by a short chord (about 1.8 s)
+export function playGoalChime() {
+    try {
+        unlockAudio();
+        if (!audioCtx) return;
+        const t0 = audioCtx.currentTime + 0.05;
+        const note = (freq, start, dur, vol) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.0001, t0 + start);
+            gain.gain.exponentialRampToValueAtTime(vol, t0 + start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dur);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(t0 + start);
+            osc.stop(t0 + start + dur + 0.05);
+        };
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => note(f, i * 0.2, 0.45, 0.35));
+        [783.99, 1046.5, 1318.5].forEach(f => note(f, 0.85, 0.95, 0.28));
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
+    } catch (e) { /* sound is optional */ }
 }

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Nova Drill Control</title>
+    <title>Nova Drill Control 3</title>
     <meta name="theme-color" content="#ff6b4a">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -14,127 +14,197 @@
 
 <div class="container">
     
+    <div id="screen-home">
+
     <header>
-        <h1>Nova Drill Control</h1>
-        <div class="menu-btn" onclick="toggleMenu()">
-            <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        <h1 class="app-title">
+            <svg class="app-logo" viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="21" cy="16" r="6.5" fill="currentColor" stroke="none"/><path d="M3 10h8M1 16h9M3 22h8"/></svg>
+            <span>Nova Drill Control 3</span>
+        </h1>
+        <div class="menu-btn" onclick="window.openSettings()" aria-label="Settings">
+            <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
         </div>
     </header>
 
-    <div id="theme-menu" class="theme-menu">
-        <div class="menu-title">Drill</div>
-        <div class="theme-item" onclick="window.handleDownloadDialog()">
-            Import Drill
-        </div>
-        
-        <div class="theme-item" onclick="exportCustomDrills()">Export Drills</div>
-        <div class="theme-item" onclick="document.getElementById('csv-input').click()">Import Drills</div>
-        
-        <div style="border-top: 1px solid var(--border); margin: 5px 0;"></div>
-        <div class="menu-title">Theme</div>
-        <div class="theme-item" onclick="setTheme('standard')"><span class="color-preview" style="background:#ff6b4a"></span> Standard</div>
-        <div class="theme-item" onclick="setTheme('ocean')"><span class="color-preview" style="background:#0984e3"></span> Ocean</div>
-        <div class="theme-item" onclick="setTheme('forest')"><span class="color-preview" style="background:#00b894"></span> Forest</div>
-        <div class="theme-item" onclick="setTheme('night')"><span class="color-preview" style="background:#2d3436"></span> Dark</div>
-        
-        <div style="border-top: 1px solid var(--border); margin: 5px 0;"></div>
-        <div class="menu-title">Settings</div>
-        <div class="theme-item menu-setting">
-            <label for="input-countdown">Countdown (s)</label>
-            <input type="number" id="input-countdown" min="0" max="5" step="1" value="5" inputmode="numeric">
-        </div>
-        <div class="theme-item" onclick="window.toggleDebugLog()">Show/hide debug log</div>
-
-        <div style="border-top: 1px solid var(--border); margin: 5px 0;"></div>
-
-        <div class="theme-item" onclick="resetStats()">Reset Statistics</div>
-        <div class="theme-item reset-item" onclick="factoryReset()">Factory Reset</div>
-
-        <div style="border-top: 1px solid var(--border); margin: 5px 0;"></div>
-        <div class="theme-item" onclick="window.openAboutModal()">About</div>
-    </div>
-    
-    <input type="file" id="csv-input" accept=".csv" style="display:none" onchange="handleCSVUpload(event)">
 
     <div class="settings-card">
-        <button id="btn-connect" class="btn-connect">Connect to Nova S Pro</button>
-
-        <div class="control-group" id="grp-difficulty">
-            <div style="text-align:center; font-size:0.65rem; color:var(--text-light); margin-bottom:5px; font-weight:700;">DIFFICULTY LEVEL</div>
-            <div class="level-select">
-                <div class="lvl-dot active" onclick="setLevel(1, this)">1</div>
-                <div class="lvl-dot" onclick="setLevel(2, this)">2</div>
-                <div class="lvl-dot" onclick="setLevel(3, this)">3</div>
-            </div>
-        </div>
-
-        <div class="control-pill" style="margin-bottom: 10px; box-shadow:none; background:transparent; padding:0;">
-            <div class="mode-switch">
-                <div class="mode-option active" onclick="setMode('reps', this)">Reps</div>
-                <div class="mode-option" onclick="setMode('time', this)">Time</div>
-            </div>
-        </div>
-
-        <div class="controls-row">
-            <div class="control-pill" id="ui-reps">
-                <label>Count</label>
-                <input type="number" id="input-reps" value="10">
-            </div>
-            <div class="control-pill hidden" id="ui-time">
-                <label>Time (s)</label>
-                <input type="number" id="input-time" value="60" step="10">
-            </div>
-                <div class="control-pill">
-                    <label>Pause (s)</label> <input type="number" id="input-pause" value="0.0" step="0.1">
-                </div>
-        </div>
+        <button id="btn-connect" class="btn-connect" style="margin-bottom:0;">Connect to Nova S Pro</button>
     </div>
 
-    <div class="section-label">Drill Selection</div>
-    
-    <div class="tabs-container">
-        <div class="tab-btn active" onclick="switchTab('basic', this)">
-            <div class="icon-grid"><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div></div> Basic
+    <!-- Only visible while connected: numbers of the current session -->
+    <div id="session-card" class="session-card" hidden>
+        <div class="session-title"><span class="session-dot"></span>This session<span class="session-goal" id="ses-goal"></span></div>
+        <div class="session-tiles">
+            <div class="session-tile"><div class="session-val" id="ses-balls">0</div><div class="session-lbl">Balls</div></div>
+            <div class="session-tile"><div class="session-val" id="ses-drills">0</div><div class="session-lbl">Drills</div></div>
+            <div class="session-tile session-tile-time"><div class="session-val" id="ses-time">0:00</div><div class="session-lbl">Training</div></div>
         </div>
-        <div class="tab-btn" onclick="switchTab('combined', this)">
-            <div class="icon-grid"><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div></div> Combined
-        </div>
-        <div class="tab-btn" onclick="switchTab('complex', this)">
-            <div class="icon-grid"><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div></div> Complex
-        </div>
-        
-        <div class="tab-btn" 
-             onclick="switchTab('custom-a', this)"
-             ondrop="window.handleTabDrop(event, 'custom-a')" 
-             ondragover="window.allowTabDrop(event)">
-            <div class="icon-grid"><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div></div> Custom A
-        </div>
-        <div class="tab-btn" 
-             onclick="switchTab('custom-b', this)"
-             ondrop="window.handleTabDrop(event, 'custom-b')" 
-             ondragover="window.allowTabDrop(event)">
-            <div class="icon-grid"><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div></div> Custom B
-        </div>
-        <div class="tab-btn" 
-             onclick="switchTab('custom-c', this)"
-             ondrop="window.handleTabDrop(event, 'custom-c')" 
-             ondragover="window.allowTabDrop(event)">
-            <div class="icon-grid"><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div><div class="icon-dot"></div></div> Custom C
-        </div>
+        <div class="session-bar"><div id="ses-bar"></div></div>
     </div>
 
-    <div id="view-basic" class="drill-list"></div>
-    <div id="view-combined" class="drill-list hidden"></div>
-    <div id="view-complex" class="drill-list hidden"></div>
-    <div id="view-custom-a" class="drill-list hidden"></div>
-    <div id="view-custom-b" class="drill-list hidden"></div>
-    <div id="view-custom-c" class="drill-list hidden"></div>
+    <div class="section-row">
+        <div class="section-label">Drill collections</div>
+        <div class="section-count" id="collection-count"></div>
+    </div>
+
+    <div id="collection-list" class="collection-list"></div>
+    <button class="collection-add" onclick="window.handleNewCollection()">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        New collection
+    </button>
 
     <div class="footer-row">
         <div id="stats-display">Balls: 0 | Drills: 0</div>
-        <div class="app-version">v.2.4.5</div>
+        <div class="app-version">v.3.0.0</div>
     </div>
+
+    </div><!-- /screen-home -->
+
+    <div id="screen-collection" class="hidden">
+        <div class="topbar">
+            <button class="btn-home" onclick="window.goHome()" aria-label="Home">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+            </button>
+            <div class="topbar-title">
+                <h1 id="collection-title" onclick="window.handleRenameCollection()"></h1>
+                <button class="btn-rename hidden" id="btn-rename-collection" onclick="window.handleRenameCollection()" aria-label="Rename collection">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
+                </button>
+                <span class="nova-tag hidden" id="collection-tag">Nova</span>
+            </div>
+            <button class="btn-home" id="btn-share-collection" onclick="window.handleShareCollection()" aria-label="Share collection">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><polyline points="7 8 12 3 17 8"/><path d="M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg>
+            </button>
+        </div>
+
+        <div class="settings-card">
+            <div class="control-group" id="grp-difficulty">
+                <div style="text-align:center; font-size:0.65rem; color:var(--text-light); margin-bottom:5px; font-weight:700;">DIFFICULTY LEVEL</div>
+                <div class="level-select">
+                    <div class="lvl-dot active" data-level="1" onclick="setLevel(1)">1</div>
+                    <div class="lvl-dot" data-level="2" onclick="setLevel(2)">2</div>
+                    <div class="lvl-dot" data-level="3" onclick="setLevel(3)">3</div>
+                </div>
+            </div>
+
+            <div class="control-pill" style="margin-bottom: 10px; box-shadow:none; background:transparent; padding:0;">
+                <div class="mode-switch" id="mode-switch">
+                    <div class="mode-option active" data-mode="reps" onclick="setMode('reps')">Reps</div>
+                    <div class="mode-option" data-mode="time" onclick="setMode('time')">Time</div>
+                </div>
+            </div>
+
+            <div class="controls-row">
+                <div class="control-pill" id="ui-reps">
+                    <label>Count</label>
+                    <input type="number" id="input-reps" value="10">
+                </div>
+                <div class="control-pill hidden" id="ui-time">
+                    <label>Time (s)</label>
+                    <input type="number" id="input-time" value="60" step="10">
+                </div>
+                <div class="control-pill">
+                    <label>Pause (s)</label> <input type="number" id="input-pause" value="0.0" step="0.1">
+                </div>
+            </div>
+        </div>
+
+        <div id="drill-list" class="drill-list"></div>
+        <div class="screen-hint" id="collection-hint">Long press a drill to edit it.</div>
+    </div><!-- /screen-collection -->
     
+    <div id="screen-settings" class="hidden">
+        <div class="topbar">
+            <button class="btn-home" onclick="window.closeSettings()" aria-label="Back">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 5 8 12 15 19"/></svg>
+            </button>
+            <div class="topbar-title"><h1>Settings</h1></div>
+            <div class="topbar-spacer"></div>
+        </div>
+
+        <div class="set-sec">Import &amp; backup</div>
+        <div class="set-grp">
+            <div class="set-item" onclick="window.handleDownloadDialog()">Import by code<span class="chev">›</span></div>
+            <div class="set-item" onclick="document.getElementById('csv-input').click()">Import from CSV<span class="chev">›</span></div>
+            <div class="set-item" onclick="exportCustomDrills()">Backup to CSV<span class="chev">›</span></div>
+        </div>
+
+        <div class="set-sec">Theme</div>
+        <div class="set-grp"><div class="swatches">
+            <button class="swatch" data-theme-name="standard" style="background:#ff6b4a" onclick="setTheme('standard')">Standard</button>
+            <button class="swatch" data-theme-name="ocean" style="background:#0984e3" onclick="setTheme('ocean')">Ocean</button>
+            <button class="swatch" data-theme-name="forest" style="background:#00b894" onclick="setTheme('forest')">Forest</button>
+            <button class="swatch" data-theme-name="night" style="background:#2d3436" onclick="setTheme('night')">Dark</button>
+        </div></div>
+
+        <div class="set-sec">Settings</div>
+        <div class="set-grp">
+            <div class="set-item">Countdown (s)
+                <div class="stepper">
+                    <button onclick="window.stepCountdown(-1)" aria-label="Less">−</button>
+                    <b id="countdown-value">5</b>
+                    <button onclick="window.stepCountdown(1)" aria-label="More">+</button>
+                </div>
+            </div>
+            <div class="set-item"><div>Session goal (min)<div class="set-sub">Tone when reached. 0 = no goal</div></div>
+                <input id="goal-input" class="goal-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="0" autocomplete="off" enterkeyhint="done" aria-label="Session goal in minutes" oninput="window.goalTyped(this)" onblur="window.goalDone()">
+            </div>
+            <div class="set-item" onclick="window.toggleRemote()"><div>Remote button (experimental)<div class="set-sub">Game controller: pause or resume</div></div><span class="switch" id="switch-remote"></span></div>
+            <div class="set-item" onclick="window.toggleDebugLog()">Debug log <span class="switch" id="switch-debug"></span></div>
+        </div>
+        <div class="remote-card" id="remote-card" hidden>
+            <div class="remote-state"><span class="remote-dot" id="remote-dot"></span><span id="remote-title">No controller found</span></div>
+            <div class="set-sub" id="remote-name"></div>
+            <div class="remote-rows">
+                <div><b>1 press</b><span>Pause, or resume</span></div>
+                <div><b>In the countdown</b><span>Skip it</span></div>
+            </div>
+            <div class="set-sub">Any button works. Nothing happens when no drill is running. The page has to stay open and in front.</div>
+        </div>
+
+        <div class="set-sec">Data</div>
+        <div class="set-grp">
+            <div class="set-item" onclick="window.openStats()">Statistics<span class="chev">›</span></div>
+            <div class="set-item" onclick="resetStats()">Reset statistics</div>
+            <div class="set-item set-danger" onclick="factoryReset()">Factory reset</div>
+        </div>
+
+        <div class="set-sec">App</div>
+        <div class="set-grp">
+            <div class="set-item" onclick="window.openAboutModal()">About<span class="chev">›</span></div>
+        </div>
+        <div class="set-version" id="settings-version"></div>
+    </div><!-- /screen-settings -->
+
+    <div id="screen-stats" class="hidden">
+        <div class="topbar">
+            <button class="btn-home" onclick="window.closeStats()" aria-label="Back">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 5 8 12 15 19"/></svg>
+            </button>
+            <div class="topbar-title"><h1>Statistics</h1></div>
+            <div class="topbar-spacer"></div>
+        </div>
+        <div class="stat-tiles">
+            <div class="stat-tile"><div class="stat-lbl">This week</div><div class="stat-val" id="st-week-val">0 min</div><div class="stat-sub" id="st-week-sub"></div></div>
+            <div class="stat-tile"><div class="stat-lbl">Last week</div><div class="stat-val" id="st-lastweek-val">0 min</div><div class="stat-sub" id="st-lastweek-sub"></div></div>
+            <div class="stat-tile"><div class="stat-lbl">This month</div><div class="stat-val" id="st-month-val">0 min</div><div class="stat-sub" id="st-month-sub"></div></div>
+            <div class="stat-tile"><div class="stat-lbl">Last month</div><div class="stat-val" id="st-lastmonth-val">0 min</div><div class="stat-sub" id="st-lastmonth-sub"></div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-card-head">
+                <div class="stat-card-title">Training time</div>
+                <div class="stat-tabs" id="st-tabs">
+                    <button data-mode="days" class="active" onclick="window.setStatsChart('days')">7 days</button>
+                    <button data-mode="weeks" onclick="window.setStatsChart('weeks')">12 weeks</button>
+                </div>
+            </div>
+            <div class="stat-chart" id="st-chart"></div>
+            <div class="stat-note" id="st-chart-note"></div>
+        </div>
+        <div class="stat-foot">Only time when a drill is really running counts (no countdown, no pause). Weeks start on Monday. <b>Reset statistics</b> clears this history too.</div>
+    </div><!-- /screen-stats -->
+
+    <input type="file" id="csv-input" accept=".csv,.txt,text/csv,text/plain,text/comma-separated-values,application/csv,application/vnd.ms-excel,application/octet-stream" style="display:none" onchange="handleCSVUpload(event)">
     <div id="log" class="log-box"></div>
 </div>
 
@@ -146,9 +216,9 @@
             <div class="header-top">
                 <div class="title-container" onclick="window.handleRenameDrill()">
                     <span id="editor-drill-name">Drill Name</span>
-                    <span id="editor-drill-edit-icon">✎</span>
+                    <span id="editor-drill-edit-icon" title="Rename drill"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></span>
                 </div>
-                <div class="modal-close" onclick="closeEditor()">×</div>
+                <div class="modal-close" onclick="window.requestCloseEditor()">×</div>
             </div>
             <div class="header-actions">
                 <button class="btn-header-share" onclick="window.handleShareDrill()" title="Share this drill with a code">
@@ -207,7 +277,7 @@
 <div id="download-modal" class="modal-overlay">
     <div class="modal" style="height:auto; min-height:300px;">
         <div class="modal-header">
-            <div class="modal-title">Import Drill</div>
+            <div class="modal-title">Import by code</div>
             <div class="modal-close" onclick="window.closeDownloadModal()">×</div>
         </div>
         <div class="modal-body" style="display:flex; flex-direction:column; gap:20px; padding-top:15px;">
@@ -216,14 +286,7 @@
                 <input type="text" id="dl-code" placeholder="ABC123" maxlength="6" 
                        style="text-align:center; letter-spacing:4px; text-transform:uppercase; font-size:1.6rem; color:var(--primary); font-weight:800;">
             </div>
-            <div>
-                <div class="section-label" style="text-align:center; margin-bottom:8px;">Select Destination</div>
-                <div class="mode-switch" id="dl-cat-switch">
-                    <div class="mode-option active" onclick="window.selectDlCategory('custom-a', this)">Custom A</div>
-                    <div class="mode-option" onclick="window.selectDlCategory('custom-b', this)">Custom B</div>
-                    <div class="mode-option" onclick="window.selectDlCategory('custom-c', this)">Custom C</div>
-                </div>
-            </div>
+            <div style="text-align:center; font-size:0.85rem; color:var(--text-light);">The drill is saved in <b>Imported drills</b>.</div>
         </div>
         <div class="modal-footer">
              <button class="btn-modal btn-save" onclick="window.performDownload()">Download & Import</button>
@@ -240,7 +303,7 @@
         <div class="modal-body share-body">
             <div class="share-drill-name" id="share-confirm-name"></div>
             <p>This uploads the drill to the online sharing server of this web app (<b id="share-server-host">nova.varandal.de</b>) and gives you a <b>6-character code</b>.</p>
-            <p>Anyone who has the code can import the drill: <b>Menu → Import Drill</b>, then enter the code.</p>
+            <p>Anyone who has the code can import the drill: <b>Settings (⚙) → Import by code</b>, then enter the code.</p>
         </div>
         <div class="modal-footer">
             <button class="btn-modal btn-save-as" onclick="window.closeShareConfirm()">Cancel</button>
@@ -258,7 +321,7 @@
         <div class="modal-body share-body">
             <div class="share-drill-name" id="share-result-name"></div>
             <div class="share-code" id="share-code">------</div>
-            <p>Others enter this code under <b>Menu → Import Drill</b>.</p>
+            <p>Others enter this code under <b>Settings (⚙) → Import by code</b>.</p>
         </div>
         <div class="modal-footer">
             <button class="btn-modal btn-save-as" id="btn-share-send" onclick="window.sendShareCode()" style="display:none">Send…</button>
@@ -280,16 +343,117 @@
                        style="text-align:center; font-size:1.2rem; color:var(--primary); font-weight:800; background:transparent;">
             </div>
             <div>
-                <div class="section-label" style="text-align:center; margin-bottom:8px;">Select Destination</div>
-                <div class="mode-switch" id="save-cat-switch">
-                    <div class="mode-option active" onclick="window.selectSaveCategory('custom-a', this)">Custom A</div>
-                    <div class="mode-option" onclick="window.selectSaveCategory('custom-b', this)">Custom B</div>
-                    <div class="mode-option" onclick="window.selectSaveCategory('custom-c', this)">Custom C</div>
-                </div>
+                <div class="section-label" style="text-align:center; margin-bottom:8px;">Save to collection</div>
+                <div class="pick-list" id="save-cat-list"></div>
             </div>
         </div>
         <div class="modal-footer">
              <button class="btn-modal btn-save" onclick="window.performSaveAs()">Save Drill</button>
+        </div>
+    </div>
+</div>
+
+<div id="reset-stats-modal" class="modal-overlay">
+    <div class="modal" style="height:auto; width:90%; max-width:360px;">
+        <div class="modal-header">
+            <div class="modal-title">Reset statistics?</div>
+            <div class="modal-close" onclick="window.closeResetStats()">×</div>
+        </div>
+        <div class="modal-body share-body">
+            <p>This sets the total <b>balls, drills and training time</b> shown at the bottom of the home screen back to zero and deletes the <b>training history</b> (Statistics).</p>
+            <p>Your drills and collections are not affected.</p>
+            <p><b>This cannot be undone.</b> Are you sure?</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-modal btn-save-as" onclick="window.closeResetStats()">Cancel</button>
+            <button class="btn-modal btn-delete-confirm" onclick="window.performResetStats()">Reset statistics</button>
+        </div>
+    </div>
+</div>
+
+<div id="factory-reset-modal" class="modal-overlay">
+    <div class="modal" style="height:auto; width:90%; max-width:360px;">
+        <div class="modal-header">
+            <div class="modal-title">Factory reset?</div>
+            <div class="modal-close" onclick="window.closeFactoryReset()">×</div>
+        </div>
+        <div class="modal-body share-body">
+            <p>This will delete <b>all your own collections and drills</b>, reset the order and settings of the Nova collections, and reset the statistics.</p>
+            <p>Tip: use <i>Backup to CSV</i> first if you want to keep your drills.</p>
+            <p><b>This cannot be undone.</b> Are you sure?</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-modal btn-save-as" onclick="window.closeFactoryReset()">Cancel</button>
+            <button class="btn-modal btn-delete-confirm" onclick="window.performFactoryReset()">Reset everything</button>
+        </div>
+    </div>
+</div>
+
+<div id="delete-collection-modal" class="modal-overlay">
+    <div class="modal" style="height:auto; width:90%; max-width:360px;">
+        <div class="modal-header">
+            <div class="modal-title">Delete collection?</div>
+            <div class="modal-close" onclick="window.closeDeleteCollection()">×</div>
+        </div>
+        <div class="modal-body share-body">
+            <div class="share-drill-name" id="delete-coll-name"></div>
+            <p id="delete-coll-info"></p>
+            <p><b>This cannot be undone.</b></p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-modal btn-save-as" onclick="window.closeDeleteCollection()">Cancel</button>
+            <button class="btn-modal btn-delete-confirm" onclick="window.performDeleteCollection()">Delete</button>
+        </div>
+    </div>
+</div>
+
+<div id="text-modal" class="modal-overlay text-modal-overlay">
+    <div class="modal" style="height:auto; width:90%; max-width:360px;">
+        <div class="modal-header">
+            <div class="modal-title" id="text-modal-title">Name</div>
+            <div class="modal-close" id="text-modal-x">×</div>
+        </div>
+        <div class="modal-body" style="padding-top:12px;">
+            <input type="text" id="text-modal-input" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done"
+                   style="width:100%; box-sizing:border-box; text-align:center; font-size:1.2rem; font-weight:800; color:var(--primary); background:transparent; border:1px solid var(--border); border-radius:12px; padding:10px;">
+            <div id="text-modal-error" class="text-modal-error"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-modal btn-save-as" id="text-modal-cancel">Cancel</button>
+            <button class="btn-modal btn-save" id="text-modal-ok">OK</button>
+        </div>
+    </div>
+</div>
+
+<div id="unsaved-modal" class="modal-overlay">
+    <div class="modal" style="height:auto; width:90%; max-width:360px;">
+        <div class="modal-header">
+            <div class="modal-title">Unsaved changes</div>
+            <div class="modal-close" onclick="window.closeUnsaved()">×</div>
+        </div>
+        <div class="modal-body share-body">
+            <p>You changed this drill. Do you want to save the changes or discard them?</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-modal btn-delete-confirm" style="flex:1" onclick="window.discardFromUnsaved()">Discard</button>
+            <button class="btn-modal btn-save" style="flex:1" onclick="window.saveFromUnsaved()">Save</button>
+        </div>
+    </div>
+</div>
+
+<div id="delete-drill-modal" class="modal-overlay">
+    <div class="modal" style="height:auto; width:90%; max-width:360px;">
+        <div class="modal-header">
+            <div class="modal-title">Delete drill?</div>
+            <div class="modal-close" onclick="window.closeDeleteDrill()">×</div>
+        </div>
+        <div class="modal-body share-body">
+            <div class="share-drill-name" id="delete-drill-name"></div>
+            <p><b>This cannot be undone.</b></p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-modal btn-save-as" onclick="window.closeDeleteDrill()">Cancel</button>
+            <button class="btn-modal btn-delete-confirm" onclick="window.performDeleteDrill()">Delete</button>
         </div>
     </div>
 </div>
@@ -301,7 +465,14 @@
             <div class="modal-close" onclick="window.closeAboutModal()">×</div>
         </div>
         <div class="modal-body" style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:15px; padding:20px 0;">
-            <h3 style="margin:0; color:var(--text);">Nova Drill Control</h3>
+            <h3 style="margin:0; color:var(--text);">Nova Drill Control 3</h3>
+            <p style="margin:0; padding:0 18px; font-size:0.8rem; line-height:1.45; color:var(--text-light);">
+                Unofficial community project, not affiliated with or endorsed by the manufacturer of the Nova S Pro.
+            </p>
+            <p style="margin:0; padding:0 18px; font-size:0.8rem; line-height:1.45; color:var(--text-light);">
+                <b>Safety:</b> use at your own risk. Always check the robot's position and settings before you start a drill.
+                The developer accepts no responsibility for damage or injury of any kind.
+            </p>
             <a href="https://github.com/olanga/nova" target="_blank" 
                style="color:var(--primary); font-weight:700; text-decoration:none; padding:10px 20px; border:2px solid var(--primary); border-radius:12px; transition:0.2s;">
                View on GitHub

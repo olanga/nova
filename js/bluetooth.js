@@ -7,8 +7,19 @@ export const bleState = {
     isConnected: false,
     device: null,
     writeChar: null,
-    handshakeState: "disconnected"
+    handshakeState: "disconnected",
+    connecting: false        // true from the tap on "Connect" until the robot is ready (or it failed)
 };
+
+const HANDSHAKE_TIMEOUT_MS = 10000;
+let handshakeTimer = null;
+let failReason = null;       // shown instead of "Disconnected" when a connection attempt fails
+
+function setConnecting(on) {
+    bleState.connecting = on;
+    if (!on) { clearTimeout(handshakeTimer); handshakeTimer = null; }
+    document.dispatchEvent(new CustomEvent('connection-changed'));
+}
 
 let writeLock = Promise.resolve();
 
@@ -19,6 +30,12 @@ function describeProps(c) {
 }
 
 export async function connectDevice() {
+    if (bleState.connecting || bleState.isConnected) return;   // a second tap must not start a second search
+    if (!navigator.bluetooth) {
+        showToast("Bluetooth is not available in this browser (on iPhone use Bluefy)");
+        return;
+    }
+    setConnecting(true);
     try {
         log("Scanning...");
         const device = await navigator.bluetooth.requestDevice({
@@ -50,9 +67,34 @@ export async function connectDevice() {
         bleState.handshakeState = "handshake";
         sendPacket([0x07,0,0,0]);
         log("Handshake started");
+
+        // The robot must finish the handshake in time, otherwise give up instead of waiting forever
+        handshakeTimer = setTimeout(() => {
+            if (bleState.isConnected) return;
+            log("Handshake timeout");
+            failReason = "The robot did not answer - please try again";
+            if (bleState.device && bleState.device.gatt.connected) bleState.device.gatt.disconnect();
+            else { showToast(failReason); failReason = null; resetState(); setConnecting(false); }
+        }, HANDSHAKE_TIMEOUT_MS);
     } catch(e) {
         log("Connect Error: " + e.message);
+        // Closing the device chooser is not an error worth a message
+        if (e.name !== 'NotFoundError') showToast("Connection failed: " + e.message);
+        if (bleState.device && bleState.device.gatt.connected) {
+            failReason = "Connection failed";
+            bleState.device.gatt.disconnect();
+        } else {
+            resetState();
+            setConnecting(false);
+        }
     }
+}
+
+function resetState() {
+    bleState.isConnected = false;
+    bleState.device = null;
+    bleState.writeChar = null;
+    bleState.handshakeState = "disconnected";
 }
 
 export function disconnectDevice() {
@@ -62,13 +104,13 @@ export function disconnectDevice() {
 }
 
 function onDisconnect() {
-    bleState.isConnected = false;
-    bleState.device = null;
-    bleState.writeChar = null;
-    bleState.handshakeState = "disconnected";
-    
+    resetState();
+    bleState.connecting = false;
+    clearTimeout(handshakeTimer); handshakeTimer = null;
+
     log("Disconnected");
-    showToast("Disconnected");
+    showToast(failReason || "Disconnected");
+    failReason = null;
     // A countdown or drill cannot continue without the robot: don't leave the overlay hanging
     if (isRunActive()) stopRun();
     document.dispatchEvent(new CustomEvent('connection-changed'));
@@ -124,6 +166,8 @@ function onNotify(e) {
         sendPacket([0x80,1,0,0]);
         bleState.handshakeState = "ready";
         bleState.isConnected = true;
+        bleState.connecting = false;
+        clearTimeout(handshakeTimer); handshakeTimer = null;
         startSession(); // <--- ADDED: Capture stats snapshot on connect
         log("Ready");
         showToast("Connected");
@@ -131,7 +175,8 @@ function onNotify(e) {
     }
 
     // Drill execution callback
-    if (hex.includes(MSG_DONE)) {
+    // Byte-aligned match only (an even position in the hex text), not across two bytes
+    if (new RegExp('^(?:..)*?' + MSG_DONE).test(hex)) {
         handleDone();
     }
 }

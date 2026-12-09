@@ -1,14 +1,15 @@
-import { currentDrills, userCustomDrills, selectedLevel, saveDrillsToStorage } from './state.js';
-import { SPIN_LIMITS, RPM_MIN, RPM_MAX } from './constants.js';
+import { currentDrills, userCustomDrills, levelFor, saveDrillsToStorage, saveCollections, collections, currentCollectionId, getCollection, findUserDrill, makeDrillKey, createCollection, validateCollectionName, COLLECTION_NAME_MAX, calculateRPMs, reverseCalculate } from './state.js';
+import { SPIN_LIMITS, MAX_COLLECTIONS, MAX_DRILLS_PER_COLLECTION } from './constants.js';
 import { sendPacket, packBall, bleState } from './bluetooth.js';
-import { showToast, clamp, toggleBodyScroll } from './utils.js';
+import { showToast, clamp, toggleBodyScroll, askText } from './utils.js';
 import { uploadDrill, SHARE_SERVER_HOST } from './cloud.js';
 import { startTestRun } from './runner.js';
+import { askDeleteDrill } from './ui.js';
 
 // --- Local State ---
 let tempDrillData = null;
 let editingDrillKey = null;
-let selectedSaveCat = 'custom-a'; 
+let selectedSaveCat = null; 
 
 // --- Public Module Functions ---
 
@@ -19,14 +20,15 @@ export function openEditor(key) {
     const chk = document.getElementById('chk-drill-random');
     if (chk) chk.checked = !!(currentDrills[key] && currentDrills[key].random);
 
-    if (currentDrills[key] && currentDrills[key][selectedLevel]) {
-        tempDrillData = JSON.parse(JSON.stringify(currentDrills[key][selectedLevel]));
+    if (currentDrills[key] && currentDrills[key][levelFor(key)]) {
+        tempDrillData = JSON.parse(JSON.stringify(currentDrills[key][levelFor(key)]));
     } else {
         const def = calculateRPMs(5, 2, 'top');
         tempDrillData = [[[def.top, def.bot, 50, 0, 50, 1, 1, 5, 2, 'top']]];
     }
 
     renderEditor();
+    editorSnapshot = editorState();
     
     const btnDel = document.querySelector('.btn-delete-drill');
     if(btnDel) {
@@ -38,7 +40,28 @@ export function openEditor(key) {
     toggleBodyScroll(true);
 }
 
+// What the editor would save: used to notice unsaved changes
+let editorSnapshot = null;
+function editorState() {
+    return JSON.stringify([tempDrillData, !!document.getElementById('chk-drill-random')?.checked]);
+}
+
+// X button / tap outside the window: ask first if something was changed
+export function requestCloseEditor() {
+    if (editingDrillKey && editorSnapshot !== null && editorState() !== editorSnapshot) {
+        document.getElementById('unsaved-modal').classList.add('open');
+        return;
+    }
+    closeEditor();
+}
+
+// "Unsaved changes" dialog: keep editing (X / tap outside), save, or discard
+window.closeUnsaved = () => document.getElementById('unsaved-modal').classList.remove('open');
+window.saveFromUnsaved = () => { window.closeUnsaved(); saveDrillChanges(); };
+window.discardFromUnsaved = () => { window.closeUnsaved(); closeEditor(); };
+
 export function closeEditor() {
+    editorSnapshot = null;
     document.getElementById('editor-modal').classList.remove('open');
     editingDrillKey = null;
     tempDrillData = null;
@@ -81,7 +104,7 @@ export function saveDrillChanges() {
         });
     });
 
-    currentDrills[editingDrillKey][selectedLevel] = tempDrillData;
+    currentDrills[editingDrillKey][levelFor(editingDrillKey)] = tempDrillData;
     saveDrillsToStorage();
 
     closeEditor();
@@ -89,25 +112,7 @@ export function saveDrillChanges() {
     document.dispatchEvent(new CustomEvent('drills-updated'));
 }
 
-// --- CORE PHYSICS LOGIC ---
-
-function calculateRPMs(speed, spin, type) {
-    const baseSpeed = 970 + (630.5 * speed);
-    const spinFactor = 342 * spin;
-    let top, bot;
-    if (type === 'top') { top = baseSpeed + spinFactor; bot = baseSpeed - spinFactor; } 
-    else { top = baseSpeed - spinFactor; bot = baseSpeed + spinFactor; }
-    return { top: Math.round(clamp(top, RPM_MIN, RPM_MAX)), bot: Math.round(clamp(bot, RPM_MIN, RPM_MAX)) };
-}
-
-function reverseCalculate(top, bot) {
-    const type = top >= bot ? 'top' : 'back';
-    const baseSpeed = (top + bot) / 2;
-    const speedRaw = (baseSpeed - 970) / 630.5;
-    const diff = Math.abs(top - bot) / 2;
-    const spinRaw = diff / 342;
-    return { speed: Math.round(speedRaw * 2) / 2, spin: Math.round(spinRaw * 2) / 2, type: type };
-}
+// Speed / spin <-> motor RPM: calculateRPMs and reverseCalculate come from state.js (one copy for the whole app)
 
 // --- RENDER EDITOR ---
 
@@ -393,30 +398,86 @@ window.handleDeleteBall = (stepIdx, optIdx) => {
     renderEditor();
 };
 
-window.handleSaveAsDrill = () => {
-    selectedSaveCat = 'custom-a';
-    const nameInput = document.getElementById('save-name');
-    if (nameInput) nameInput.value = '';
-    
-    const switchEl = document.getElementById('save-cat-switch');
-    if(switchEl) {
-        Array.from(switchEl.children).forEach(c => c.classList.remove('active'));
-        if(switchEl.children[0]) switchEl.children[0].classList.add('active');
+// --- Save As: pick the target collection from a list ---
+
+function targetCollections() {
+    return collections.filter(c => c.type !== 'nova');   // Nova collections take no new drills
+}
+
+function renderSaveAsList() {
+    const box = document.getElementById('save-cat-list');
+    if (!box) return;
+    box.innerHTML = '';
+
+    targetCollections().forEach(col => {
+        const n = (userCustomDrills[col.id] || []).length;
+        const full = n >= MAX_DRILLS_PER_COLLECTION;
+        const row = document.createElement('div');
+        row.className = 'pick-row' + (col.id === selectedSaveCat ? ' selected' : '') + (full ? ' full' : '');
+        const name = document.createElement('span');
+        name.textContent = col.name;
+        const info = document.createElement('span');
+        info.className = 'pick-info';
+        info.textContent = full ? 'full' : `${n} / ${MAX_DRILLS_PER_COLLECTION}`;
+        row.appendChild(name);
+        row.appendChild(info);
+        if (!full) row.onclick = () => { selectedSaveCat = col.id; renderSaveAsList(); };
+        box.appendChild(row);
+    });
+
+    if (collections.length < MAX_COLLECTIONS) {
+        const add = document.createElement('div');
+        add.className = 'pick-row pick-new';
+        add.textContent = '+ New collection…';
+        add.onclick = async () => {
+            const name = await askText({ title: 'New collection', max: COLLECTION_NAME_MAX, ok: 'Create', validate: (t) => validateCollectionName(t) });
+            if (name === null) return;
+            const res = createCollection(name);
+            if (res.error) { showToast(res.error); return; }
+            selectedSaveCat = res.collection.id;
+            renderSaveAsList();
+        };
+        box.appendChild(add);
     }
+}
+
+// Suggested name for "Save As": the current drill name plus a free number ("Spin Loop" -> "Spin Loop 1")
+function suggestCopyName() {
+    const el = document.getElementById('editor-drill-name');
+    let base = (el ? el.textContent : '').replace(/[^a-zA-Z0-9.\-#\[\]><\+\)\( ]/g, '').trim().replace(/ \d+$/, '');
+    if (!base) base = 'New Drill';
+    const used = new Set();
+    Object.values(userCustomDrills).forEach(list => list.forEach(d => used.add(d.name.toLowerCase())));
+    for (let i = 1; i < 1000; i++) {
+        const suffix = ` ${i}`;
+        const name = base.slice(0, 40 - suffix.length).trim() + suffix;
+        if (!used.has(name.toLowerCase())) return name;
+    }
+    return base.slice(0, 40);
+}
+
+window.handleSaveAsDrill = () => {
+    // Default target: the collection you are in, otherwise the first one with room
+    const open = getCollection(currentCollectionId);
+    const hasRoom = (c) => c && c.type !== 'nova' && (userCustomDrills[c.id] || []).length < MAX_DRILLS_PER_COLLECTION;
+    const fallback = targetCollections().find(hasRoom);
+    selectedSaveCat = hasRoom(open) ? open.id : (fallback ? fallback.id : null);
+
+    const nameInput = document.getElementById('save-name');
+    if (nameInput) nameInput.value = suggestCopyName();
+    renderSaveAsList();
 
     document.getElementById('save-as-modal').classList.add('open');
-    setTimeout(() => { if(nameInput) nameInput.focus(); }, 100);
+    setTimeout(() => {
+        if (!nameInput) return;
+        nameInput.focus();
+        const n = nameInput.value.length;
+        nameInput.setSelectionRange(n, n);
+    }, 100);
 };
 
 window.closeSaveAsModal = () => {
     document.getElementById('save-as-modal').classList.remove('open');
-};
-
-window.selectSaveCategory = (val, btn) => {
-    selectedSaveCat = val;
-    const parent = btn.parentElement;
-    Array.from(parent.children).forEach(c => c.classList.remove('active'));
-    btn.classList.add('active');
 };
 
 window.performSaveAs = () => {
@@ -426,71 +487,58 @@ window.performSaveAs = () => {
     if (!/^[a-zA-Z0-9.\-#\[\]><\+\)\( ]+$/.test(newName)) { showToast("Invalid characters"); return; }
 
     const targetCat = selectedSaveCat;
-    if (userCustomDrills[targetCat].length >= 100) { 
-            showToast("That bank is full (Max 100)!"); return; 
+    const target = getCollection(targetCat);
+    if (!target || !userCustomDrills[targetCat]) { showToast("Choose a collection"); return; }
+    if (userCustomDrills[targetCat].length >= MAX_DRILLS_PER_COLLECTION) { 
+        showToast(`${target.name} is full (Max ${MAX_DRILLS_PER_COLLECTION})`); return; 
     }
 
-    const catChar = targetCat.split('-')[1].toUpperCase(); 
-    const newKey = `cust_${catChar}_${newName.replace(/\s+/g, '_')}_${Date.now()}`;
+    const newKey = makeDrillKey(newName);
     userCustomDrills[targetCat].push({ name: newName, key: newKey });
 
     let baseDrill = currentDrills[editingDrillKey] || { 1: [], 2: [], 3: [] }; 
     const newDrillData = JSON.parse(JSON.stringify(baseDrill));
-    newDrillData[selectedLevel] = tempDrillData;
+    // A new drill has one version only: the one currently being edited
+    newDrillData[1] = tempDrillData;
+    newDrillData[2] = [];
+    newDrillData[3] = [];
     
     const chk = document.getElementById('chk-drill-random');
     if (chk) newDrillData.random = chk.checked;
 
     currentDrills[newKey] = newDrillData;
     saveDrillsToStorage(); 
-    localStorage.setItem('custom_data', JSON.stringify(userCustomDrills));
+    saveCollections();
 
     window.closeSaveAsModal();
     closeEditor();
     openEditor(newKey);
     document.dispatchEvent(new CustomEvent('drills-updated'));
-    
-    const tabBtn = document.querySelector(`.tab-btn[onclick*="${targetCat}"]`);
-    if (tabBtn) switchTab(targetCat, tabBtn);
-    showToast(`Saved to ${catChar}`);
+    document.dispatchEvent(new CustomEvent('open-collection', { detail: targetCat }));
+    showToast(`Saved to ${target.name}`);
 };
 
+// Same delete dialog as swiping a drill in the list; the editor closes after deleting
 window.handleDeleteDrill = () => {
     if (!editingDrillKey || !editingDrillKey.startsWith('cust_')) return;
-    if (!confirm("Delete this drill?")) return;
-
-    const parts = editingDrillKey.split('_');
-    const catKey = `custom-${parts[1].toLowerCase()}`;
-    if (userCustomDrills[catKey]) {
-        userCustomDrills[catKey] = userCustomDrills[catKey].filter(d => d.key !== editingDrillKey);
-    }
-
-    delete currentDrills[editingDrillKey];
-    saveDrillsToStorage();
-    localStorage.setItem('custom_data', JSON.stringify(userCustomDrills));
-
-    closeEditor();
-    showToast("Drill Deleted");
-    document.dispatchEvent(new CustomEvent('drills-updated'));
+    askDeleteDrill(editingDrillKey, () => closeEditor());
 };
 
-window.handleRenameDrill = () => {
+window.handleRenameDrill = async () => {
     if (!editingDrillKey || !editingDrillKey.startsWith('cust_')) return;
     
     const nameEl = document.getElementById('editor-drill-name');
     const currentName = nameEl ? nameEl.textContent : "New Drill";
     
-    const newName = prompt("Rename Drill:", currentName);
+    const newName = await askText({
+        title: 'Rename drill', value: currentName, max: 40, ok: 'Rename',
+        validate: (t) => !t ? 'Enter a name' : (!/^[a-zA-Z0-9.\-#\[\]><\+\)\( ]+$/.test(t) ? 'Invalid characters' : null)
+    });
     if (!newName || newName === currentName) return;
-    if (newName.length > 40) { showToast("Name too long"); return; }
 
-    const parts = editingDrillKey.split('_'); 
-    const catChar = parts[1]; 
-    const catListKey = `custom-${catChar.toLowerCase()}`;
-    const newKey = `cust_${catChar}_${newName.replace(/\s+/g, '_')}_${Date.now()}`;
-    
-    const list = userCustomDrills[catListKey];
-    const entry = list.find(d => d.key === editingDrillKey);
+    const newKey = makeDrillKey(newName);
+    const owner = findUserDrill(editingDrillKey);
+    const entry = owner ? owner.entry : null;
     
     if (entry) {
         entry.name = newName;
@@ -499,7 +547,7 @@ window.handleRenameDrill = () => {
         delete currentDrills[editingDrillKey];
 
         editingDrillKey = newKey;
-        localStorage.setItem('custom_data', JSON.stringify(userCustomDrills)); 
+        saveCollections(); 
         saveDrillsToStorage(); 
         updateTitleDisplay(newKey);
         showToast("Renamed");
@@ -513,12 +561,8 @@ function updateTitleDisplay(key) {
     
     if (key.startsWith('cust_')) {
         isCustom = true;
-        const parts = key.split('_');
-        if (parts.length >= 3) {
-           const catKey = `custom-${parts[1].toLowerCase()}`;
-           const entry = userCustomDrills[catKey]?.find(d => d.key === key);
-           displayName = entry ? entry.name : key.replace(/^cust_[A-C]_/, '');
-        }
+        const owner = findUserDrill(key);
+        displayName = owner ? owner.entry.name : key.replace(/^cust_([A-C]_)?/, '');
     } else {
         displayName = key.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
     }
@@ -532,7 +576,7 @@ function updateTitleDisplay(key) {
     if(isCustom) {
         if(iconEl) iconEl.style.display = 'inline-block';
         if(container) {
-            container.style.pointerEvents = 'auto';
+            container.style.pointerEvents = '';
             container.onclick = () => window.handleRenameDrill();
         }
     } else {
@@ -575,6 +619,11 @@ let lastSharedName = '';
 // Step 1: explain what happens and ask before uploading anything
 window.handleShareDrill = () => {
     if (!editingDrillKey || !tempDrillData) return;
+    // Empty drills are useless to others (13% of all uploads so far were empty)
+    if (!tempDrillData.some(step => step.some(ball => ball[6] !== 0))) {
+        showToast("Add at least one active ball before sharing");
+        return;
+    }
     const nameEl = document.getElementById('editor-drill-name');
     document.getElementById('share-confirm-name').textContent = nameEl ? nameEl.textContent : 'Shared Drill';
     const hostEl = document.getElementById('share-server-host');
@@ -594,7 +643,7 @@ window.performShare = async () => {
 
     const payload = {
         name: drillName,
-        level: selectedLevel,
+        level: levelFor(editingDrillKey),
         params: tempDrillData,
         random: document.getElementById('chk-drill-random')?.checked || false
     };
@@ -645,9 +694,36 @@ window.sendShareCode = async () => {
         await navigator.share({
             title: 'Nova drill: ' + lastSharedName,
             text: `Nova drill "${lastSharedName}", code: ${lastSharedCode}\n` +
-                  `In Nova Drill Control open Menu → Import Drill and enter the code.\n${appUrl}`
+                  `In Nova Drill Control open Settings (⚙) → Import by code and enter the code.\n${appUrl}`
         });
     } catch (e) {
         // Dismissing the share sheet is not an error
     }
 };
+
+// Tapping the free space around a dialog closes it, like its X / Cancel button.
+// Only a tap that starts AND ends on the backdrop counts, so dragging a slider past the edge does not close it.
+// Not included on purpose: the name dialogs (typed text would be lost) and the running-drill screens.
+const BACKDROP_CLOSE = {
+    'editor-modal': () => requestCloseEditor(),
+    'unsaved-modal': () => window.closeUnsaved(),
+    'download-modal': () => window.closeDownloadModal(),
+    'share-confirm-modal': () => window.closeShareConfirm(),
+    'share-result-modal': () => window.closeShareResult(),
+    'delete-collection-modal': () => window.closeDeleteCollection(),
+    'delete-drill-modal': () => window.closeDeleteDrill(),
+    'factory-reset-modal': () => window.closeFactoryReset(),
+    'reset-stats-modal': () => window.closeResetStats(),
+    'about-modal': () => window.closeAboutModal(),
+    'summary-modal': () => window.closeSummaryModal()
+};
+let backdropPressed = null;
+document.addEventListener('pointerdown', (e) => {
+    const id = e.target && e.target.id;
+    backdropPressed = (id && BACKDROP_CLOSE[id] && e.target.classList.contains('open')) ? id : null;
+});
+document.addEventListener('click', (e) => {
+    const id = e.target && e.target.id;
+    if (backdropPressed && id === backdropPressed) BACKDROP_CLOSE[id]();
+    backdropPressed = null;
+});

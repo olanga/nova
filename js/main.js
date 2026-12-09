@@ -3,18 +3,19 @@ import {
     setLevel, 
     setMode, 
     resetStats, 
-    importCustomDrills, 
-    exportCustomDrills, 
-    saveAsDefault, 
-    resetToDefault, 
     factoryReset,
     appStats,
+    currentCollectionId,
     userCustomDrills,
     currentDrills,
     saveDrillsToStorage,
+    saveCollections,
+    makeDrillKey,
     selectedLevel,
     countdownSeconds,
-    setCountdownSeconds
+    setCountdownSeconds,
+    goalMinutes,
+    setGoalMinutes
 } from './state.js';
 
 import { 
@@ -26,6 +27,7 @@ import {
 import { 
     openEditor, 
     closeEditor, 
+    requestCloseEditor,
     saveDrillChanges 
 } from './editor.js';
 
@@ -33,31 +35,45 @@ import {
     renderDrillButtons, 
     updateDrillButtonStates, 
     setTheme, 
-    toggleMenu, 
-    switchTab, 
     updateStatsUI,
+    updateSessionCard,
     showSessionSummary 
 } from './ui.js';
 
-import { showToast } from './utils.js';
+import { showToast, unlockAudio } from './utils.js';
+import { remoteIsOn, setRemoteOn, initRemote } from './remote.js';
+import { initScreens, renderAll, chooseLevel, chooseMode, commitRunInputs } from './screens.js';
 
 import { 
     startDrillSequence, 
     stopRun, 
     togglePause,
     skipCountdown, // <--- ADDED IMPORT
-    handleVisibilityChange
+    handleVisibilityChange,
+    saveRunningTime
 } from './runner.js';
 
 import { downloadDrill } from './cloud.js';
+import { importCollectionsCsv, exportCollectionsCsv } from './csv.js';
+import { sanitizeSteps, cleanName } from './validate.js';
 
 // --- Initialization ---
 
 document.addEventListener('DOMContentLoaded', () => {
     initData();
-    renderDrillButtons();
+    initScreens();
     updateStatsUI();
     setupEventListeners();
+    showGoalValue();
+    initRemote();
+    // Goal field: Enter / Done closes the keyboard, and so does a tap anywhere else
+    const goalInput = document.getElementById('goal-input');
+    goalInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') goalInput.blur(); });
+    document.addEventListener('pointerdown', (e) => {
+        if (document.activeElement === goalInput && e.target !== goalInput) goalInput.blur();
+    });
+    // The signal tone needs one tap on the page before the browser allows sound
+    ['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
     console.log("Nova Drill Control: Modules Loaded");
 });
 
@@ -75,30 +91,6 @@ function setupEventListeners() {
         };
     }
 
-    const inputPause = document.getElementById('input-pause');
-    if (inputPause) {
-        inputPause.onchange = (e) => {
-            // Updated Logic: Seconds (0.0 - 5.0) with 0.1 step
-            let val = parseFloat(e.target.value);
-            if(isNaN(val)) val = 1.0;
-            
-            // Allow down to 0, max 5
-            if(val < 0) val = 0; 
-            if(val > 5.0) val = 5.0;
-            
-            e.target.value = val.toFixed(1);
-        };
-    }
-
-    // --- Start countdown setting (0 - 5 s, saved to localStorage) ---
-    const inputCountdown = document.getElementById('input-countdown');
-    if (inputCountdown) {
-        inputCountdown.value = countdownSeconds;
-        inputCountdown.onchange = (e) => {
-            e.target.value = setCountdownSeconds(e.target.value);
-        };
-    }
-
     // --- NEW: Tap to Skip Countdown ---
     const runDisplay = document.getElementById('run-display');
     if (runDisplay) {
@@ -108,17 +100,8 @@ function setupEventListeners() {
     }
     // ----------------------------------
 
-    document.addEventListener('click', (e) => {
-        const menu = document.getElementById('theme-menu');
-        if (menu && menu.classList.contains('open') && 
-            !menu.contains(e.target) && 
-            !e.target.closest('.menu-btn')) {
-            menu.classList.remove('open');
-        }
-    });
-
     document.addEventListener('drills-updated', () => {
-        renderDrillButtons();
+        renderAll();
         updateDrillButtonStates();
     });
     
@@ -129,9 +112,12 @@ function setupEventListeners() {
     
     // --- Screen Wake Lock: re-acquire when the tab becomes visible again ---
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    // Reload or close in the middle of a drill: book the training time so far
+    window.addEventListener('pagehide', saveRunningTime);
 
     document.addEventListener('connection-changed', () => {
         updateDrillButtonStates();
+        updateSessionCard();
         const editorModal = document.getElementById('editor-modal');
         if(editorModal && editorModal.classList.contains('open')) {
             const testBtns = document.querySelectorAll('.btn-act-test');
@@ -142,55 +128,61 @@ function setupEventListeners() {
 
 // --- Window Binding for HTML Compatibility ---
 
-window.toggleMenu = toggleMenu;
 
 // Show or hide the on-page debug log (useful for Bluetooth problems on phones)
 window.toggleDebugLog = () => {
     const box = document.getElementById('log');
     if (box) box.style.display = (box.style.display === 'block') ? 'none' : 'block';
-    const menu = document.getElementById('theme-menu');
-    if (menu) menu.classList.remove('open');
+    const sw = document.getElementById('switch-debug');
+    if (sw) sw.classList.toggle('on', !!box && box.style.display === 'block');
 };
+
+// Remote button (game controller), experimental
+window.toggleRemote = () => setRemoteOn(!remoteIsOn());
+
+// Countdown before a drill starts: - / + buttons on the Settings screen (0 - 5 s)
+window.stepCountdown = (delta) => {
+    const v = setCountdownSeconds((countdownSeconds || 0) + delta);
+    document.getElementById('countdown-value').textContent = v;
+};
+
+// Session training goal in minutes (empty or 0 = off): the signal tone plays when it is reached
+export function showGoalValue() {
+    const el = document.getElementById('goal-input');
+    if (el) el.value = goalMinutes > 0 ? String(goalMinutes) : '';
+}
+// Digits only, max 999; saved while typing
+window.goalTyped = (el) => {
+    const digits = el.value.replace(/\D/g, '').slice(0, 3);
+    if (el.value !== digits) el.value = digits;
+    setGoalMinutes(digits);
+    updateSessionCard();
+};
+// When the field is left: tidy the value (007 -> 7, 0 -> empty)
+window.goalDone = () => showGoalValue();
 window.setTheme = setTheme;
-window.switchTab = switchTab;
 
-window.setLevel = (lvl, btn) => {
-    setLevel(lvl);
-    document.querySelectorAll('.lvl-dot').forEach(d => d.classList.remove('active'));
-    if(btn) btn.classList.add('active');
-};
+window.setLevel = (lvl) => chooseLevel(lvl);
+window.setMode = (mode) => chooseMode(mode);
 
-window.setMode = (mode, btn) => {
-    setMode(mode);
-    document.querySelectorAll('.mode-option').forEach(d => d.classList.remove('active'));
-    if(btn) btn.classList.add('active');
-    
-    const uiReps = document.getElementById('ui-reps');
-    const uiTime = document.getElementById('ui-time');
-    if(mode === 'reps') {
-        uiReps?.classList.remove('hidden');
-        uiTime?.classList.add('hidden');
-    } else {
-        uiReps?.classList.add('hidden');
-        uiTime?.classList.remove('hidden');
-    }
-};
-
-window.resetStats = resetStats;
-window.saveAsDefault = saveAsDefault;
-window.resetToDefault = resetToDefault;
-window.factoryReset = factoryReset;
-window.exportCustomDrills = exportCustomDrills;
+window.resetStats = () => document.getElementById('reset-stats-modal').classList.add('open');
+window.closeResetStats = () => document.getElementById('reset-stats-modal').classList.remove('open');
+window.performResetStats = () => { window.closeResetStats(); resetStats(); };
+window.factoryReset = () => document.getElementById('factory-reset-modal').classList.add('open');
+window.closeFactoryReset = () => document.getElementById('factory-reset-modal').classList.remove('open');
+window.performFactoryReset = () => { window.closeFactoryReset(); factoryReset(); };
+window.exportCustomDrills = () => exportCollectionsCsv();
+window.handleShareCollection = () => { if (currentCollectionId) exportCollectionsCsv(currentCollectionId); };
 
 window.handleCSVUpload = (event) => {
     const file = event.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(e) { 
-        const success = importCustomDrills(e.target.result);
-        if(success) {
-            renderDrillButtons();
-            toggleMenu(); 
+        const success = importCollectionsCsv(e.target.result);
+        if (success) {
+            renderAll();
+            window.goHomeFromSettings();   // show the result on the home screen
         }
     };
     reader.readAsText(file);
@@ -199,15 +191,17 @@ window.handleCSVUpload = (event) => {
 
 window.openEditor = openEditor;
 window.closeEditor = closeEditor;
+window.requestCloseEditor = requestCloseEditor;
 window.saveDrillChanges = saveDrillChanges;
 window.togglePause = togglePause;
 window.stopRun = stopRun;
 
 window.handleDrillClick = (key, btn) => {
     if (!bleState.isConnected) {
-        showToast("Device not connected");
+        showToast("Not connected - connect on the home screen");
         return;
     }
+    commitRunInputs();   // empty or invalid Count / Time / Pause fields are corrected before the start
     document.querySelectorAll('.btn-drill').forEach(b => b.classList.remove('running'));
     btn.classList.add('running');
     startDrillSequence(key);
@@ -215,25 +209,12 @@ window.handleDrillClick = (key, btn) => {
 
 // --- DOWNLOAD MODAL LOGIC (New) ---
 
-let selectedDownloadCat = 'custom-a';
+const IMPORT_TARGET = 'imported';   // drills imported with a share code always land here
 
 // 1. Open the Modal
 window.handleDownloadDialog = () => {
-    // Close main menu if open
-    const menu = document.getElementById('theme-menu');
-    if(menu) menu.classList.remove('open');
-
-    // Reset State
-    selectedDownloadCat = 'custom-a';
     const codeInput = document.getElementById('dl-code');
     if (codeInput) codeInput.value = '';
-    
-    // Reset Switch UI to default (A)
-    const switchEl = document.getElementById('dl-cat-switch');
-    if(switchEl) {
-        Array.from(switchEl.children).forEach(c => c.classList.remove('active'));
-        if(switchEl.children[0]) switchEl.children[0].classList.add('active'); 
-    }
 
     const modal = document.getElementById('download-modal');
     if(modal) {
@@ -248,15 +229,6 @@ window.closeDownloadModal = () => {
     if(modal) modal.classList.remove('open');
 };
 
-// 3. Handle Tab Switching inside Modal
-window.selectDlCategory = (val, btn) => {
-    selectedDownloadCat = val;
-    if(btn && btn.parentElement) {
-        Array.from(btn.parentElement.children).forEach(c => c.classList.remove('active'));
-        btn.classList.add('active');
-    }
-};
-
 // 4. Perform Download
 window.performDownload = async () => {
     const codeInput = document.getElementById('dl-code');
@@ -264,16 +236,15 @@ window.performDownload = async () => {
     
     const code = codeInput.value.trim().toUpperCase();
 
-    if (code.length !== 6) {
-        showToast("Invalid code (Must be 6 chars)");
+    if (!/^[A-Z0-9]{6}$/.test(code)) {
+        showToast("Invalid code: 6 letters or digits");
         return;
     }
 
     // Check capacity before calling server
     // UPDATED LIMIT: 100
-    if (userCustomDrills[selectedDownloadCat].length >= 100) {
-        const catChar = selectedDownloadCat.split('-')[1].toUpperCase();
-        showToast(`Bank ${catChar} is full!`);
+    if (userCustomDrills[IMPORT_TARGET].length >= 100) {
+        showToast("Imported drills is full (Max 100) - delete some first");
         return;
     }
 
@@ -286,37 +257,38 @@ window.performDownload = async () => {
             return;
         }
 
-        let name = data.name;
+        // Shared data can be incomplete or come from older app versions: check and repair it
+        const steps = sanitizeSteps(data.params);
+        if (!steps) {
+            showToast("This shared drill is empty or invalid");
+            return;
+        }
+
+        let name = cleanName(data.name, 40) || 'Shared drill';
         // Check for duplicates in the specific target category
-        const existingNames = userCustomDrills[selectedDownloadCat].map(d => d.name);
+        const existingNames = userCustomDrills[IMPORT_TARGET].map(d => d.name);
         if (existingNames.includes(name)) {
             name = `${name} (Imp)`;
         }
 
-        // Unique Key Generation
-        const catChar = selectedDownloadCat.split('-')[1].toUpperCase();
-        const newKey = `cust_${catChar}_${name.replace(/\s+/g, '_')}_${Date.now()}`;
+        const newKey = makeDrillKey(name);
 
         // Save Data
-        userCustomDrills[selectedDownloadCat].push({ name: name, key: newKey });
+        userCustomDrills[IMPORT_TARGET].push({ name: name, key: newKey });
         
-        const newDrillObj = { 1: [], 2: [], 3: [], random: data.random };
-        newDrillObj[selectedLevel] = data.params; 
+        const newDrillObj = { 1: [], 2: [], 3: [], random: !!data.random };
+        newDrillObj[1] = steps; 
         currentDrills[newKey] = newDrillObj;
 
-        localStorage.setItem('custom_data', JSON.stringify(userCustomDrills));
+        saveCollections();
         saveDrillsToStorage();
 
         // UI Refresh
-        renderDrillButtons();
+        renderAll();
         window.closeDownloadModal();
-        
-        // Auto-switch to the target tab
-        const tabBtn = document.querySelector(`.tab-btn[onclick*="${selectedDownloadCat}"]`);
-        if (tabBtn) switchTab(selectedDownloadCat, tabBtn);
 
-        showToast(`Imported to ${catChar}`);
-        toggleMenu(); // Close main menu if it was open behind modal
+        showToast("Imported to Imported drills");
+        window.goHomeFromSettings();
 
     } catch (e) {
         console.error(e);

@@ -1,7 +1,10 @@
-import { currentDrills, selectedLevel, runMode, appStats, setLastPlayed, countdownSeconds } from './state.js';
+import { KEYS } from './constants.js';
+import { currentDrills, selectedLevel, levelFor, runMode, appStats, setLastPlayed, countdownSeconds,
+         currentCollectionId, getCollectionSettings } from './state.js';
 import { sendPacket, packBall, bleState } from './bluetooth.js';
 import { log, showToast, clamp, toggleBodyScroll } from './utils.js';
 import { updateStatsUI, updateLastPlayedHighlight } from './ui.js';
+import { addTrainingSeconds } from './stats.js';
 
 let isRunning = false;
 let isPaused = false;
@@ -9,6 +12,8 @@ let isTestMode = false; // true while the editor's "Test drill" loop is running
 let currentCount = 0;
 let targetCount = 0;
 let remainingTime = 0;
+let awaitingDone = false;   // a sequence was sent and the robot has not reported "done" yet
+let lastBallsCounted = 0;   // balls added to the statistics by the last sequence
 
 // --- Screen Wake Lock: keeps the screen on while a drill is running ---
 let wakeLockSentinel = null;
@@ -42,9 +47,11 @@ export async function releaseWakeLock() {
 
 // The browser drops the lock when the tab is hidden; take it again when visible
 export function handleVisibilityChange() {
-    if (document.visibilityState === 'visible' && isRunning && !isPaused) {
+    if (document.visibilityState === 'visible' && isRunning) {
         requestWakeLock();
     }
+    // The page may be closed or reloaded while it is hidden: save the training time so far
+    if (document.visibilityState === 'hidden') saveRunningTime();
 }
 
 // Timers
@@ -63,13 +70,32 @@ function startActiveClock() {
     if (!isTestMode && !activeSince) activeSince = Date.now();
 }
 
+// Seconds the drill has been running since the clock was last started (0 when nothing runs)
+export function currentActiveSeconds() {
+    return activeSince ? (Date.now() - activeSince) / 1000 : 0;
+}
+
+// Books the training time of a drill that is still running and keeps the clock going.
+// Called when the page is hidden, reloaded or closed, so no training time is lost.
+export function saveRunningTime() {
+    if (!activeSince) return;
+    stopActiveClock();
+    activeSince = Date.now();
+}
+
 function stopActiveClock() {
     if (!activeSince) return;
     const seconds = (Date.now() - activeSince) / 1000;
     activeSince = 0;
     appStats.seconds = (appStats.seconds || 0) + seconds;
-    localStorage.setItem('nova_stats', JSON.stringify(appStats));
+    localStorage.setItem(KEYS.stats, JSON.stringify(appStats));
+    addTrainingSeconds(seconds);   // daily history for the Statistics screen
     updateStatsUI();
+}
+
+// Count / Time / Pause of the open collection (already checked and saved, see commitRunInputs)
+function runSettings() {
+    return getCollectionSettings(currentCollectionId);
 }
 
 // UI Elements (Cached for performance)
@@ -83,7 +109,7 @@ const ui = {
 };
 
 export function startDrillSequence(drillName) {
-    const rawParams = currentDrills[drillName] ? currentDrills[drillName][selectedLevel] : null;
+    const rawParams = currentDrills[drillName] ? currentDrills[drillName][levelFor(drillName)] : null;
     if(!rawParams) {
          log("Drill data not found: " + drillName);
          return;
@@ -121,7 +147,7 @@ export function startDrillSequence(drillName) {
         return;
     }
 
-    // Start countdown length is user-configurable (menu setting, 1-5 s)
+    // Start countdown length is user-configurable (Settings screen, 0-5 s)
     let count = countdownSeconds;
     ui.display.textContent = count;
     ui.label.textContent = "GET READY";
@@ -182,7 +208,7 @@ export function beginDrillExecution() {
     
     // --- FIX: Increment Drill Count ONCE per session, not per rep ---
     appStats.drills += 1;
-    localStorage.setItem('nova_stats', JSON.stringify(appStats));
+    localStorage.setItem(KEYS.stats, JSON.stringify(appStats));
     updateStatsUI();
     // ---------------------------------------------------------------
 
@@ -195,8 +221,7 @@ export function beginDrillExecution() {
     ui.progress.style.strokeDashoffset = '0';
 
     if (runMode === 'time') {
-        const tVal = document.getElementById('input-time').value;
-        remainingTime = parseInt(tVal);
+        remainingTime = runSettings().time;
         ui.display.textContent = formatTime(remainingTime);
         
         requestAnimationFrame(() => {
@@ -214,7 +239,7 @@ export function beginDrillExecution() {
             }
         }, 1000);
     } else {
-        targetCount = parseInt(document.getElementById('input-reps').value) || 1;
+        targetCount = runSettings().reps;
         currentCount = 0;
         ui.display.textContent = targetCount;
         ui.progress.style.transition = 'stroke-dashoffset 0.5s ease';
@@ -274,14 +299,16 @@ async function runIteration() {
     });
 
     // --- FIX: Only increment BALLS here (not in test mode) ---
+    lastBallsCounted = isTestMode ? 0 : ballsThrown;
     if (!isTestMode) {
         appStats.balls += ballsThrown;
-        localStorage.setItem('nova_stats', JSON.stringify(appStats));
+        localStorage.setItem(KEYS.stats, JSON.stringify(appStats));
         updateStatsUI();
     }
     // --------------------------------------
 
     const packet = buildPacket(balls);
+    awaitingDone = true;
     await sendPacket(packet);
 }
 
@@ -295,14 +322,14 @@ export function isRunActive() {
 
 export function handleDone() {
     if(!isRunning) return;
+    awaitingDone = false;
     
     if (!isTestMode && runMode === 'reps' && currentCount >= targetCount) {
         stopRun();
         return;
     }
     
-    const pauseInput = parseFloat(document.getElementById('input-pause').value);
-    const pauseMs = (isNaN(pauseInput) ? 1.0 : pauseInput) * 1000;
+    const pauseMs = runSettings().pause * 1000;
 
     if (!isPaused) {
          // A repeated "done" notification must not schedule a second iteration
@@ -329,7 +356,16 @@ export function togglePause() {
     } else {
         isPaused = true;
         stopActiveClock();
-        releaseWakeLock();
+        // The screen stays on during a pause (the remote button only works while the page is visible)
+        // A repetition that was interrupted by the pause is played again after RESUME
+        if (awaitingDone && !isTestMode) {
+            awaitingDone = false;
+            if (runMode === 'reps' && currentCount > 0) currentCount--;
+            appStats.balls = Math.max(0, appStats.balls - lastBallsCounted);
+            lastBallsCounted = 0;
+            localStorage.setItem(KEYS.stats, JSON.stringify(appStats));
+            updateStatsUI();
+        }
         ui.btnPause.textContent = "RESUME";
         ui.btnPause.classList.add('pulse-anim');
         clearTimeout(pauseTimer);
@@ -348,6 +384,7 @@ export function stopRun() {
     isRunning = false;
     isPaused = false;
     isTestMode = false;
+    awaitingDone = false;
     releaseWakeLock();
     clearInterval(countdownTimer);
     clearInterval(runTimer);
@@ -364,6 +401,17 @@ export function stopRun() {
     // Stop command (rejects if the robot is already disconnected)
     sendPacket([0x80,1,0,1]).catch(() => {});
     log("Drill Stopped");
+}
+
+// Remote game-controller button (js/remote.js): during the countdown it skips it,
+// during a drill it pauses / resumes. Test drill and no drill: nothing happens.
+// Returns what it did, or null.
+export function remoteButton() {
+    if (isTestMode) return null;
+    if (!ui.overlay.classList.contains('open')) return null;
+    if (!isRunning) { skipCountdown(); return 'skipped'; }
+    togglePause();
+    return isPaused ? 'paused' : 'resumed';
 }
 
 // --- NEW FUNCTION: Skip Countdown ---

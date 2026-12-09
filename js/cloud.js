@@ -52,7 +52,8 @@ export async function downloadDrill(code) {
     const cleanCode = code.trim().toUpperCase();
 
     // PocketBase Filter
-    const url = `${API_URL}?filter=(share_code='${cleanCode}')`;
+    if (!/^[A-Z0-9]{6}$/.test(cleanCode)) return null;   // never put anything else into the server query
+    const url = `${API_URL}?filter=${encodeURIComponent(`(share_code='${cleanCode}')`)}`;
     
     const response = await fetch(url);
     if (!response.ok) throw new Error("Network error");
@@ -68,7 +69,7 @@ export async function downloadDrill(code) {
 
 async function checkCodeExists(code) {
     try {
-        const url = `${API_URL}?filter=(share_code='${code}')&fields=id`;
+        const url = `${API_URL}?filter=${encodeURIComponent(`(share_code='${code}')`)}&fields=id`;
         const res = await fetch(url);
         const json = await res.json();
         return json.items && json.items.length > 0;

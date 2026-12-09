@@ -1,43 +1,48 @@
 import { 
     currentDrills, 
     userCustomDrills, 
+    currentCollectionId,
+    collectionDrills,
+    getCollection,
+    makeDrillKey,
+    findUserDrill,
+    deleteDrill,
     appStats, 
     drillOrder, 
     saveDrillOrder, 
-    saveDrillsToStorage, 
+    saveDrillsToStorage,
+    saveCollections,
     selectedLevel,
     lastPlayedDrill,
-    getSessionSummary 
+    getSessionSummary,
+    goalMinutes
 } from './state.js';
+import { currentActiveSeconds } from './runner.js';
+import { startDrag, endDrag, dragOverItem } from './reorder.js';
+import { KEYS } from './constants.js';
 import { bleState } from './bluetooth.js';
-import { showToast, formatDuration } from './utils.js'; 
+import { showToast, formatDuration, askText, playGoalChime } from './utils.js'; 
 import { openEditor } from './editor.js';
+import { makeSwipeable } from './swipe.js';
 
-// --- NEW: Handle Create New Drill ---
-window.handleCreateNewDrill = (category) => {
-    // UPDATED LIMIT: 100
-    if (userCustomDrills[category].length >= 100) {
-        showToast("Category is full (Max 100)");
+// --- Create a new drill in a collection ---
+window.handleCreateNewDrill = async (collectionId) => {
+    const list = userCustomDrills[collectionId];
+    if (!list) return;
+    if (list.length >= 100) {
+        showToast("Collection is full (Max 100)");
         return;
     }
 
-    const newName = prompt("Enter Name for New Drill:");
+    const newName = await askText({
+        title: 'New drill', max: 25, ok: 'Create',
+        validate: (t) => !t ? 'Enter a name' : (!/^[a-zA-Z0-9.\-#\[\]><\+\)\( ]+$/.test(t) ? 'Invalid characters' : null)
+    });
     if (!newName) return;
 
-    if (newName.length > 25) { 
-        showToast("Name too long (Max 25)"); 
-        return; 
-    }
-    
-    if (!/^[a-zA-Z0-9.\-#\[\]><\+\)\( ]+$/.test(newName)) { 
-        showToast("Invalid characters"); 
-        return; 
-    }
+    const newKey = makeDrillKey(newName);
 
-    const catChar = category.split('-')[1].toUpperCase();
-    const newKey = `cust_${catChar}_${newName.replace(/\s+/g, '_')}_${Date.now()}`;
-
-    userCustomDrills[category].push({ name: newName, key: newKey });
+    list.push({ name: newName, key: newKey });
 
     currentDrills[newKey] = { 
         1: [[[4123, 2233, 50, 0, 50, 1, 1, 5, 2, 'top']]], 
@@ -46,7 +51,7 @@ window.handleCreateNewDrill = (category) => {
         random: false 
     };
 
-    localStorage.setItem('custom_data', JSON.stringify(userCustomDrills));
+    saveCollections();
     saveDrillsToStorage();
 
     renderDrillButtons();
@@ -54,111 +59,28 @@ window.handleCreateNewDrill = (category) => {
     openEditor(newKey);
 };
 
-// --- NEW: Drag & Drop to Tab Handlers ---
-
-window.allowTabDrop = (e) => {
-    e.preventDefault(); 
-};
-
-window.handleTabDrop = (e, targetCat) => {
-    e.preventDefault();
-    const key = e.dataTransfer.getData('text/plain');
-    if (!key) return;
-
-    let sourceCat = null;
-    let drillObj = null;
-    let drillIndex = -1;
-
-    ['custom-a', 'custom-b', 'custom-c'].forEach(cat => {
-        const idx = userCustomDrills[cat].findIndex(d => d.key === key);
-        if (idx !== -1) {
-            sourceCat = cat;
-            drillIndex = idx;
-            drillObj = userCustomDrills[cat][idx];
-        }
-    });
-
-    if (!sourceCat) return; 
-    if (sourceCat === targetCat) return; 
-    
-    // UPDATED LIMIT: 100
-    if (userCustomDrills[targetCat].length >= 100) {
-        showToast(`Bank ${targetCat.split('-')[1].toUpperCase()} is full!`);
-        return;
-    }
-
-    const targetChar = targetCat.split('-')[1].toUpperCase();
-    let newKey = key.replace(/^cust_[ABC]_/i, `cust_${targetChar}_`);
-    
-    if (currentDrills[newKey]) {
-        newKey = `${newKey}_${Date.now()}`;
-    }
-
-    currentDrills[newKey] = JSON.parse(JSON.stringify(currentDrills[key]));
-    
-    userCustomDrills[targetCat].push({
-        name: drillObj.name,
-        key: newKey
-    });
-
-    userCustomDrills[sourceCat].splice(drillIndex, 1);
-    delete currentDrills[key];
-
-    localStorage.setItem('custom_data', JSON.stringify(userCustomDrills));
-    saveDrillsToStorage();
-
-    renderDrillButtons(); 
-    showToast(`Moved to ${targetChar}`);
-    
-    const targetBtn = document.querySelector(`.tab-btn[onclick*="${targetCat}"]`);
-    if(targetBtn) switchTab(targetCat, targetBtn);
-};
-
-// --- EXISTING UI LOGIC ---
+// --- Drill list of the collection that is currently open ---
 
 export function renderDrillButtons() {
-    ['basic', 'combined', 'complex'].forEach(cat => {
-        const container = document.getElementById(`view-${cat}`);
-        if (!container) return;
-        container.innerHTML = '';
-        
-        if (drillOrder[cat]) {
-            drillOrder[cat].forEach(key => {
-                if (!currentDrills[key]) return; 
-                createButton(container, key, formatDrillName(key), true, cat); 
-            });
-        }
+    const container = document.getElementById('drill-list');
+    if (!container) return;
+    container.innerHTML = '';
+    if (!currentCollectionId) return;
+    const col = getCollection(currentCollectionId);
+    if (!col) return;
+
+    collectionDrills(col.id).forEach(item => {
+        const label = col.type === 'nova' ? formatDrillName(item.key) : item.name;
+        createButton(container, item.key, label, true, col.id);
     });
 
-    ['custom-a', 'custom-b', 'custom-c'].forEach(cat => {
-        const container = document.getElementById(`view-${cat}`);
-        if (!container) return;
-        container.innerHTML = '';
-        
-        userCustomDrills[cat].forEach(item => {
-            createButton(container, item.key, item.name, true, cat);
-        });
-
-        const addWrapper = document.createElement('div');
-        addWrapper.style.cssText = "width:100%; display:flex; justify-content:center; margin:15px 0 10px 0;";
-
+    if (col.type !== 'nova') {
         const addBtn = document.createElement('button');
-        addBtn.className = 'btn-swap'; 
-        addBtn.style.cssText = "width:40px; height:40px; color:var(--primary); border-color:var(--primary); font-size:1.2rem; box-shadow:0 2px 5px rgba(0,0,0,0.1);";
-        addBtn.title = "Create New Drill";
-        
-        addBtn.innerHTML = `
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="12" y1="5" x2="12" y2="19"></line>
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-        `;
-        
-        addBtn.onclick = () => window.handleCreateNewDrill(cat);
-        
-        addWrapper.appendChild(addBtn);
-        container.appendChild(addWrapper);
-    });
+        addBtn.className = 'collection-add';
+        addBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> New drill';
+        addBtn.onclick = () => window.handleCreateNewDrill(col.id);
+        container.appendChild(addBtn);
+    }
 
     updateLastPlayedHighlight();
 }
@@ -212,30 +134,17 @@ function createButton(container, key, label, allowSort, category) {
         grip.addEventListener('mouseleave', disableDrag);
         grip.addEventListener('touchend', disableDrag);
 
-        btn.addEventListener('dragstart', (e) => {
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', key); 
-            btn.classList.add('dragging');
-        });
+        btn.addEventListener('dragstart', (e) => startDrag(e, btn, key));
 
         btn.addEventListener('dragend', () => {
-            btn.classList.remove('dragging');
+            endDrag(btn);
             btn.draggable = false; 
             handleReorder(container, category);
         });
         
         btn.addEventListener('dragover', (e) => {
             e.preventDefault(); 
-            const draggingItem = container.querySelector('.dragging');
-            if (draggingItem && draggingItem !== btn) {
-                const box = btn.getBoundingClientRect();
-                const offset = e.clientY - box.top - (box.height / 2);
-                if (offset < 0) {
-                    container.insertBefore(draggingItem, btn);
-                } else {
-                    container.insertBefore(draggingItem, btn.nextSibling);
-                }
-            }
+            dragOverItem(e, container, container.querySelector('.dragging'), btn);
         });
 
         grip.onclick = (e) => e.stopPropagation();
@@ -310,28 +219,65 @@ function createButton(container, key, label, allowSort, category) {
     btn.addEventListener('touchend', cancel);
     btn.addEventListener('touchcancel', cancel);
 
+    // Own drills can be deleted by swiping left (after a confirmation); Nova drills cannot
+    if (key.startsWith('cust_')) makeSwipeable(btn, () => askDeleteDrill(key));
+
     container.appendChild(btn);
 }
 
-function handleReorder(container, category) {
+let pendingDeleteDrill = null;
+let afterDeleteDrill = null;   // optional: what to do after the drill was deleted (e.g. close the editor)
+
+export function askDeleteDrill(key, onDeleted = null) {
+    const owner = findUserDrill(key);
+    if (!owner) return;
+    pendingDeleteDrill = key;
+    afterDeleteDrill = onDeleted;
+    document.getElementById('delete-drill-name').textContent = owner.entry.name;
+    document.getElementById('delete-drill-modal').classList.add('open');
+}
+
+window.closeDeleteDrill = () => {
+    pendingDeleteDrill = null;
+    afterDeleteDrill = null;
+    document.getElementById('delete-drill-modal').classList.remove('open');
+};
+
+window.performDeleteDrill = () => {
+    const key = pendingDeleteDrill;
+    const after = afterDeleteDrill;
+    const owner = key ? findUserDrill(key) : null;
+    window.closeDeleteDrill();
+    if (!owner) return;
+    const name = owner.entry.name;
+    if (!deleteDrill(key)) return;
+    if (after) after();
+    renderDrillButtons();
+    document.dispatchEvent(new CustomEvent('drills-updated'));
+    showToast(`Deleted ${name}`);
+};
+
+function handleReorder(container, collectionId) {
     const buttons = Array.from(container.querySelectorAll('.btn-drill'));
     const newKeys = buttons.map(b => b.dataset.key);
-    
-    if (['basic', 'combined', 'complex'].includes(category)) {
-        if(newKeys.length === drillOrder[category].length) {
-            drillOrder[category] = newKeys;
+    const col = getCollection(collectionId);
+    if (!col) return;
+
+    if (col.type === 'nova') {
+        if (newKeys.length === drillOrder[collectionId].length) {
+            drillOrder[collectionId] = newKeys;
             saveDrillOrder();
         }
     } else {
-        if(newKeys.length === userCustomDrills[category].length) {
-            const oldList = userCustomDrills[category];
+        const oldList = userCustomDrills[collectionId];
+        if (newKeys.length === oldList.length) {
             const newList = [];
             newKeys.forEach(k => {
                 const item = oldList.find(d => d.key === k);
-                if(item) newList.push(item);
+                if (item) newList.push(item);
             });
-            userCustomDrills[category] = newList;
-            localStorage.setItem('custom_data', JSON.stringify(userCustomDrills));
+            userCustomDrills[collectionId] = newList;
+            saveCollections();
         }
     }
 }
@@ -346,9 +292,13 @@ export function updateDrillButtonStates() {
     
     // The button text alone shows the connection state
     if (btnConnect) {
+        btnConnect.classList.toggle('connecting', !!bleState.connecting && !bleState.isConnected);
         if (bleState.isConnected) {
             btnConnect.textContent = "Disconnect Nova S Pro";
             btnConnect.classList.add('connected');
+        } else if (bleState.connecting) {
+            btnConnect.textContent = "Connecting…";
+            btnConnect.classList.remove('connected');
         } else {
             btnConnect.textContent = "Connect to Nova S Pro";
             btnConnect.classList.remove('connected');
@@ -364,39 +314,70 @@ function formatTrainingTime(totalSeconds) {
     return `${Math.floor(minutes / 60)}h\u00A0${String(minutes % 60).padStart(2, '0')}m`;
 }
 
+// "This session" card below the Connect button (only while connected)
+let sessionTicker = null;   // refreshes the card every second while connected (live training time)
+let wasConnected = false;
+let goalSignalled = false;  // the goal tone was already played in this session
+
+export function updateSessionCard() {
+    const card = document.getElementById('session-card');
+    if (!card) return;
+    const connected = bleState.isConnected;
+    card.hidden = !connected;
+    const settingsCard = document.querySelector('#screen-home .settings-card');
+    if (settingsCard) settingsCard.style.marginBottom = connected ? '12px' : '';
+
+    if (connected && !wasConnected) {
+        goalSignalled = false;
+        if (!sessionTicker) sessionTicker = setInterval(updateSessionCard, 1000);
+    } else if (!connected && sessionTicker) {
+        clearInterval(sessionTicker);
+        sessionTicker = null;
+    }
+    wasConnected = connected;
+    if (!connected) return;
+
+    const s = getSessionSummary();
+    // Training time of the session = finished drills + the drill that is running right now
+    const seconds = s.duration / 1000 + currentActiveSeconds();
+    const goal = goalMinutes * 60;
+    const reached = goal > 0 && seconds >= goal;
+
+    document.getElementById('ses-balls').textContent = s.balls.toLocaleString();
+    document.getElementById('ses-drills').textContent = s.drills.toLocaleString();
+    document.getElementById('ses-time').textContent = formatDuration(seconds * 1000);
+
+    card.classList.toggle('has-goal', goal > 0);
+    card.classList.toggle('goal-reached', reached);
+    document.getElementById('ses-goal').textContent = reached ? 'Goal reached \u2713' : `Goal ${formatDuration(goal * 1000)}`;
+    document.getElementById('ses-bar').style.width = (goal > 0 ? Math.min(100, seconds / goal * 100) : 0) + '%';
+
+    if (reached && !goalSignalled) {
+        goalSignalled = true;
+        playGoalChime();
+        showToast('Session goal reached');
+    } else if (!reached) {
+        goalSignalled = false;
+    }
+}
+
 export function updateStatsUI() {
+    updateSessionCard();
     const el = document.getElementById('stats-display');
     // toLocaleString() adds the thousands separator of the user's language (12,430 or 12.430)
     if(el) el.textContent = `Balls:\u00A0${appStats.balls.toLocaleString()} | Drills:\u00A0${appStats.drills.toLocaleString()} | Time:\u00A0${formatTrainingTime(appStats.seconds)}`;
 }
 
-export function toggleMenu() {
-    const m = document.getElementById('theme-menu');
-    if(m) m.classList.toggle('open');
-}
-
 export function setTheme(themeName) {
     document.documentElement.setAttribute('data-theme', themeName);
-    localStorage.setItem('nova_theme_pref', themeName);
-    toggleMenu();
+    localStorage.setItem(KEYS.theme, themeName);
+    markActiveTheme();
 }
 
-export function switchTab(catName, btn) {
-    const tabs = ['basic','combined','complex','custom-a','custom-b','custom-c'];
-    tabs.forEach(c => {
-        const el = document.getElementById('view-'+c);
-        if(el) el.classList.add('hidden');
-    });
-    const target = document.getElementById('view-' + catName);
-    if(target) target.classList.remove('hidden');
-    
-    document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
-    if(btn) btn.classList.add('active');
-
-    const diffGroup = document.getElementById('grp-difficulty');
-    if(diffGroup) {
-        diffGroup.style.display = ['custom-a', 'custom-b', 'custom-c'].includes(catName) ? 'none' : 'flex';
-    }
+// Frame around the colour button of the theme that is in use (Settings screen)
+export function markActiveTheme() {
+    const current = document.documentElement.getAttribute('data-theme');
+    document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('active', b.dataset.themeName === current));
 }
 
 function formatDrillName(key) {
@@ -406,10 +387,6 @@ function formatDrillName(key) {
 
 // --- NEW: About Modal Handlers ---
 window.openAboutModal = () => {
-    // Close menu first if open
-    const menu = document.getElementById('theme-menu');
-    if(menu) menu.classList.remove('open');
-    
     const m = document.getElementById('about-modal');
     if(m) m.classList.add('open');
 };
