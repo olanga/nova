@@ -1,4 +1,4 @@
-# Nova Drill Control 3
+# Nova S Pro Drill Control 2
 
 A pretty web client for the Nova S Pro table tennis robot.
 This tool can be used as a replacement for the original app, removing the requirements for server connectivity and user login.
@@ -18,8 +18,9 @@ This tool can be used as a replacement for the original app, removing the requir
 
 **Install as app (PWA):**
 
-  * The page can be installed like an app and also opens without an internet connection (Bluetooth to the robot works offline too).
-  * **Android / Chrome:** menu ⋮ → *Install app* (or *Add to Home screen*). **Desktop Chrome / Edge:** install icon in the address bar.
+  * The page can be installed like an app and also opens without an internet connection (Bluetooth to the robot still works offline).
+  * **Android / Chrome:** menu ⋮ → *Install app* (or *Add to Home screen*).
+  * **Desktop Chrome / Edge:** install icon in the address bar.
   * When online the newest version is always loaded; the saved copy is only used when there is no connection.
 
 **Docker:**
