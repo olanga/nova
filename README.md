@@ -57,12 +57,19 @@ When you disconnect, a **Session Summary** shows drills, balls and training time
 
 ### 3. Inside a collection
 
-Tap a drill to start it. Every collection remembers its own settings: **Reps** (count) or **Time** (seconds), the **pause** between repetitions (seconds), and for the Nova collections the **difficulty level** 1-3. The drill you played last is highlighted.
+Tap a drill to start it. Every collection remembers its own settings:
 
-| Nova collection | Own collection |
+  * **Reps** (count): how many times the drill is repeated, or **Time**: how long the drill runs, in seconds.
+  * **Pause** between repetitions, in seconds. With **0** the repetitions follow each other **without any gap** (see "Running a drill").
+  * **Difficulty level** 1-3 (Nova collections only): each Nova drill comes in three versions.
+
+| Nova collection: level 2, Reps | Own collection: Time |
 | :---: | :---: |
 | <img src="./images/collection-nova.png" width="250"> | <img src="./images/collection-own.png" width="250"> |
 
+  * The **number on the left** of a drill is the number of balls the robot plays (active balls of the selected level; variants do not count). A drill can have at most 9 active balls.
+  * **R** marks a drill with **random order**: the balls are shuffled for every repetition.
+  * The drill you played **last** has an orange frame and dot.
   * **Long press** a drill to open the drill editor.
   * **Drag** the ≡ handle on the right of a drill to reorder drills.
   * **Swipe left** to delete a drill (asks for confirmation). Nova drills cannot be deleted.
@@ -71,7 +78,9 @@ Tap a drill to start it. Every collection remembers its own settings: **Reps** (
 
 ### 4. Running a drill
 
-After the start countdown (0-5 seconds, tap it to skip) the drill runs. You can **pause** and **stop** at any time. The screen is kept awake while a drill is running (if the browser supports it).
+After the start countdown (0-5 seconds, tap it to skip) the drill runs. You can **pause** and **stop** at any time. **Pause** uses the robot's own pause: after **Resume** the drill continues exactly where it stopped. The screen is kept awake while a drill is running (if the browser supports it).
+
+With **pause 0**, every drill plays **without any gap between repetitions**: the robot repeats the sequence itself. For random order, variants and scatter the app gives the robot the balls of the next repetition while it is still playing, so every repetition is still different. With a pause above 0, the app sends one repetition at a time. The ball count in the statistics comes from the robot, so it shows the balls really thrown.
 
 | Countdown | Running |
 | :---: | :---: |
@@ -81,11 +90,12 @@ After the start countdown (0-5 seconds, tap it to skip) the drill runs. You can 
 
 Long press a drill to edit it. Each drill is a sequence of balls:
 
+  * **Up to 9 active balls** per drill: the robot does not play more (tested: with 10 balls it plays only 8 or 9, with 11 or more it refuses the drill or loses the connection). Switched-off balls and variants do not count. The editor stops adding balls at 9, and a drill with more than 9 active balls (for example from an older CSV file) cannot be started until you delete or switch off balls.
   * **Speed, spin, height, drop point, BPM and reps** for every ball, with the rotation **top** or **back**.
   * **Scatter:** randomizes the drop point of a ball by +/- the scatter value.
   * **+ Variant:** adds a second version of a ball. Each time the drill repeats, one of the variants of that ball is picked at random.
   * **Random** (switch at the top): shuffles the order of the balls in every repetition. Drills with Random on are marked with an **R** in the list.
-  * **Test ball / Test drill:** try a single ball or the whole sequence without saving (the test drill loops until you press STOP).
+  * **Test ball / Test drill:** try a single ball or the whole sequence without saving (the test drill loops until you press STOP). With the setting **Test ball with reps**, Test ball plays the ball as often as its Reps, in a window with a ball counter and STOP.
   * **Save**, **Save as** (copy into another or a new collection), **Delete**, and **Share drill** (6-character code, see below).
   * Leaving with unsaved changes asks before discarding them.
 
@@ -107,6 +117,7 @@ Open the Settings with the gear icon on the home screen.
   * **Theme:** Standard, Ocean, Forest, Dark.
   * **Countdown:** start delay before a drill, 0-5 seconds (0 = start immediately).
   * **Session goal:** training goal in minutes with signal tone, empty or 0 = off (max 999).
+  * **Test ball with reps (off by default):** off, Test ball in the drill editor plays 1 ball; on, it plays as many balls as the ball's Reps, with a ball counter and a big STOP.
   * **Remote button (experimental, off by default):** use a game controller (for example an Xbox Wireless Controller) as a remote. Pair it in the phone's Bluetooth settings first. Any button pauses or resumes a running drill, and skips the countdown. With no drill running nothing happens, and the app page has to stay open and in front. Tested with Chrome on Android.
   * **Debug log:** shows the Bluetooth log at the bottom of the page, useful for bug reports.
   * **Statistics:** your training time per week and month (see below).
@@ -143,6 +154,7 @@ Footwork;2;Falkenberg;6.5;5;top;40;-7;60;1;1;0;1
 ```
 
   * A collection that does not exist yet is created, up to 50 collections and 100 drills per collection.
+  * **Max. 9 active balls per drill** (`Active` = 1). Longer drills are still imported, but the import message lists them and they cannot be played until they are shortened in the editor.
   * For the Nova collections the level is part of the drill name, for example `Push(B) (Lvl 2)`.
   * Version 2 files (`Set;Ball;Name;Speed;Spin;Type;Height;Drop;BPM;Reps` with the sets A, B, C) can still be imported: they become the collections Custom A, B and C.
 
@@ -157,6 +169,7 @@ Footwork;2;Falkenberg;6.5;5;top;40;-7;60;1;1;0;1
 | **Drop** | Drop point | -10 (left) to 10 (right) | 0.5 |
 | **bpm** | balls/minute | 30 - 90 | 1 |
 | **Reps** | Repetitions | 1 - 200 | 1 |
+| **Balls per drill** | active balls in one drill (robot limit) | 1 - 9 | 1 |
 | **Scatter** | random drop point variation | see editor | - |
 
 ## Disclaimer

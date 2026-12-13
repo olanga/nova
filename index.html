@@ -55,7 +55,7 @@
 
     <div class="footer-row">
         <div id="stats-display">Balls: 0 | Drills: 0</div>
-        <div class="app-version">v.3.0.0</div>
+        <div class="app-version">v.3.1.4</div>
     </div>
 
     </div><!-- /screen-home -->
@@ -150,6 +150,7 @@
                 <input id="goal-input" class="goal-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="0" autocomplete="off" enterkeyhint="done" aria-label="Session goal in minutes" oninput="window.goalTyped(this)" onblur="window.goalDone()">
             </div>
             <div class="set-item" onclick="window.toggleRemote()"><div>Remote button (experimental)<div class="set-sub">Game controller: pause or resume</div></div><span class="switch" id="switch-remote"></span></div>
+            <div class="set-item" onclick="window.toggleTestReps()"><div>Test ball with reps<div class="set-sub">Off: Test ball plays 1 ball. On: as many balls as the ball's Reps.</div></div><span class="switch" id="switch-testreps"></span></div>
             <div class="set-item" onclick="window.toggleDebugLog()">Debug log <span class="switch" id="switch-debug"></span></div>
         </div>
         <div class="remote-card" id="remote-card" hidden>
@@ -268,7 +269,9 @@
 <div id="test-overlay" class="modal-overlay">
     <div class="modal" style="background: var(--surface); width: 90%; max-width:450px; padding: 40px 20px; text-align:center;">
         <div id="test-ui">
-            <div style="font-size:1.4rem; font-weight:800; color:var(--text); margin-bottom:30px; letter-spacing:1px;">TESTING DRILL</div>
+            <div id="test-title" style="font-size:1.4rem; font-weight:800; color:var(--text); margin-bottom:30px; letter-spacing:1px;">TESTING DRILL</div>
+            <div id="test-sub" class="test-sub hidden"></div>
+            <div id="test-count" class="test-count hidden"></div>
             <button class="btn-run-ctrl btn-stop-run" onclick="stopRun()">STOP</button>
         </div>
     </div>

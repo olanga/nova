@@ -1,6 +1,6 @@
 import { SERVICE_UUID, UUID_S, UUID_N, UUID_W, SALT, MSG_DONE } from './constants.js';
 import { log, showToast, MD5, clamp } from './utils.js';
-import { handleDone, stopRun, isRunActive } from './runner.js';
+import { handleDone, handleBall, stopRun, isRunActive } from './runner.js';
 import { startSession } from './state.js'; // <--- ADDED IMPORT
 
 export const bleState = {
@@ -172,6 +172,12 @@ function onNotify(e) {
         log("Ready");
         showToast("Connected");
         document.dispatchEvent(new CustomEvent('connection-changed'));
+    }
+
+    // Ball report after every ball: 00 05 07 00 | seconds | repetition | balls | position
+    const by = new Uint8Array(buf);
+    if (by.length >= 11 && by[0] === 0 && by[1] === 5 && by[2] === 7 && by[3] === 0) {
+        handleBall({ combo: by[6] | (by[7] << 8), count: by[8] | (by[9] << 8), pos: by[10] });
     }
 
     // Drill execution callback

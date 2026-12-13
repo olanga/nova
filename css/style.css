@@ -408,18 +408,23 @@ input[type="number"]:disabled { opacity: 0.5; cursor: not-allowed; color: var(--
 .btn-drill.running { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
 .btn-drill:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; background: rgba(0,0,0,0.05); }
 
-/* Left-side visual icon */
-.btn-drill .drill-icon { 
-    display: grid; 
-    grid-template-columns: 1fr 1fr; 
-    gap: 3px; 
-    width: 14px; 
-    height: 14px; 
-    flex-shrink: 0; 
-    opacity: 0.7;
+/* Left side: number of balls in the drill */
+.btn-drill .drill-balls {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    transition: background-color var(--trans-speed), color var(--trans-speed);
 }
-.btn-drill .drill-icon .d-dot { background-color: #b2bec3; border-radius: 50%; transition: background-color var(--trans-speed); }
-.btn-drill.running .drill-icon .d-dot { background-color: var(--primary); }
+.btn-drill.running .drill-balls { background: var(--primary); color: #fff; }
 
 /* Text Label */
 .btn-drill span { 
@@ -1368,3 +1373,14 @@ input, textarea, [contenteditable="true"], .share-code, .log-box {
 .stat-empty { flex: 1; align-self: center; text-align: center; font-size: 0.85rem; color: var(--text-light); line-height: 1.5; }
 .stat-note { font-size: 0.72rem; color: var(--text-light); margin: 8px 4px 0; }
 .stat-foot { font-size: 0.75rem; color: var(--text-light); margin: 14px 4px 0; line-height: 1.45; }
+
+/* --- 9-ball limit in the editor --- */
+.btn-swap:disabled, .btn-add-opt:disabled { opacity: 0.3; cursor: not-allowed; }
+.ball-limit-note { text-align: center; font-size: 0.8rem; color: var(--text-light); margin: -10px 12px 20px; line-height: 1.4; }
+
+/* --- Test ball with reps: window with ball counter --- */
+#test-ui .test-sub { font-size: 0.95rem; color: var(--text-light); margin: -22px 0 18px; }
+#test-ui .test-count { font-size: 3rem; font-weight: 800; color: var(--primary); margin: -4px 0 22px; font-variant-numeric: tabular-nums; }
+
+/* Settings rows: keep the text clear of the switch / field on the right */
+.set-item > div:has(> .set-sub) { flex: 1; min-width: 0; padding-right: 14px; }

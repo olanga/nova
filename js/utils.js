@@ -205,3 +205,8 @@ export function playGoalChime() {
         if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
     } catch (e) { /* sound is optional */ }
 }
+
+// Balls of a drill that are sent to the robot (switched-off balls are not sent)
+export function activeBalls(steps) {
+    return (steps || []).filter(step => step && step[0] && (step[0][6] === undefined || step[0][6] === 1)).length;
+}

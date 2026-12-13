@@ -5,7 +5,7 @@ import {
     getCollectionSettings, saveCollectionSettings, setLevel, setMode, createCollection,
     renameCollection, deleteCollection, reorderCollections, validateCollectionName, COLLECTION_NAME_MAX
 } from './state.js';
-import { MAX_COLLECTIONS } from './constants.js';
+import { MAX_COLLECTIONS, KEYS } from './constants.js';
 import { countdownSeconds } from './state.js';
 import { renderDrillButtons, updateDrillButtonStates, markActiveTheme } from './ui.js';
 import { isRunActive } from './runner.js';
@@ -200,6 +200,9 @@ export function openSettings(push = true) {
     $('countdown-value').textContent = countdownSeconds;
     $('switch-debug').classList.toggle('on', $('log').style.display === 'block');
     updateRemoteUI();
+    let testReps = false;
+    try { testReps = localStorage.getItem(KEYS.testReps) === '1'; } catch (e) { /* off */ }
+    $('switch-testreps').classList.toggle('on', testReps);
     markActiveTheme();
     show('settings');
     if (push) history.pushState({ settings: true }, '');
@@ -258,7 +261,10 @@ export function chooseMode(mode) {
 export function chooseLevel(lvl) {
     setLevel(lvl);
     applyLevelUI(lvl);
-    if (currentCollectionId) saveCollectionSettings(currentCollectionId, { level: lvl });
+    if (currentCollectionId) {
+        saveCollectionSettings(currentCollectionId, { level: lvl });
+        renderDrillButtons();   // the ball counts can differ between levels
+    }
 }
 
 // Read Count / Time / Pause, correct invalid or empty values, show the corrected values and save them.

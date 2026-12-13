@@ -8,13 +8,13 @@
 //   and the last three columns are optional
 // Import only ADDS: new collections are created, drills are added to existing collections
 // (never deleted or overwritten), Nova drill details are updated.
-import { MAX_COLLECTIONS, MAX_DRILLS_PER_COLLECTION } from './constants.js';
+import { MAX_COLLECTIONS, MAX_DRILLS_PER_COLLECTION, MAX_BALLS } from './constants.js';
 import {
     collections, userCustomDrills, drillOrder, currentDrills, getCollection, collectionDrills,
     createCollection, makeDrillKey, saveCollections, saveDrillsToStorage, calculateRPMs, formatNameForKey
 } from './state.js';
 import { sanitizeBall, sanitizeSteps, cleanName } from './validate.js';
-import { showToast } from './utils.js';
+import { showToast, activeBalls } from './utils.js';
 
 const HEADER = "Collection;Ball;Name;Speed;Spin;Type;Height;Drop;BPM;Reps;Active;Scatter;Random";
 const NOVA_IDS = ['basic', 'combined', 'complex'];
@@ -85,7 +85,7 @@ export function importCollectionsCsv(csvText) {
         );
 
         // 2. apply
-        const r = { added: 0, updated: 0, same: 0, newCollections: 0, dup: 0, full: 0, noCollection: 0, unknownNova: 0, bad: badRows };
+        const r = { added: 0, updated: 0, same: 0, newCollections: 0, dup: 0, full: 0, noCollection: 0, unknownNova: 0, bad: badRows, long: 0 };
 
         groups.forEach(({ set, drills }) => {
             if (set.novaId) {
@@ -103,6 +103,7 @@ export function importCollectionsCsv(csvText) {
                     if (!changed) { r.same++; return; }
                     currentDrills[key][level] = steps;
                     if (d.random) currentDrills[key].random = true;
+                    if (activeBalls(steps) > MAX_BALLS) r.long++;
                     r.updated++;
                 });
                 return;
@@ -126,6 +127,7 @@ export function importCollectionsCsv(csvText) {
                 const key = makeDrillKey(dname);
                 list.push({ name: dname, key });
                 currentDrills[key] = { 1: steps, 2: [], 3: [], random: d.random };
+                if (activeBalls(steps) > MAX_BALLS) r.long++;
                 r.added++;
             });
         });
@@ -160,6 +162,7 @@ export function importCollectionsCsv(csvText) {
             if (r.bad) why.push(`${r.bad} invalid`);
             msg += `\nSkipped ${skipped}: ${why.join(', ')}`;
         }
+        if (r.long) msg += `\n${r.long} drill${r.long === 1 ? ' has' : 's have'} more than ${MAX_BALLS} balls: shorten ${r.long === 1 ? 'it' : 'them'} in the editor before playing`;
         showToast(msg);
             return true;
     } catch (e) {
@@ -208,6 +211,10 @@ export function exportCollectionsCsv(onlyId = null) {
     });
 
     if (onlyId && csv === HEADER + "\n") { showToast("Nothing to share: collection is empty"); return; }
+    if (onlyId) {
+        const long = collectionDrills(onlyId).filter(({ key }) => currentDrills[key] && activeBalls(currentDrills[key][1]) > MAX_BALLS).length;
+        if (long) showToast(`${long} drill${long === 1 ? ' has' : 's have'} more than ${MAX_BALLS} balls and will not play on the robot until shortened`);
+    }
 
     const only = onlyId ? getCollection(onlyId) : null;
     const filename = only ? `nova_${only.name.replace(/[^a-zA-Z0-9._-]+/g, '_')}.csv` : "nova_collections.csv";

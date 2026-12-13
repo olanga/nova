@@ -15,13 +15,14 @@ import {
     selectedLevel,
     lastPlayedDrill,
     getSessionSummary,
-    goalMinutes
+    goalMinutes,
+    levelFor
 } from './state.js';
 import { currentActiveSeconds } from './runner.js';
 import { startDrag, endDrag, dragOverItem } from './reorder.js';
 import { KEYS } from './constants.js';
 import { bleState } from './bluetooth.js';
-import { showToast, formatDuration, askText, playGoalChime } from './utils.js'; 
+import { showToast, formatDuration, askText, playGoalChime, activeBalls } from './utils.js'; 
 import { openEditor } from './editor.js';
 import { makeSwipeable } from './swipe.js';
 
@@ -99,12 +100,13 @@ function createButton(container, key, label, allowSort, category) {
     btn.className = 'btn-drill';
     btn.dataset.key = key;
     
-    const iconDiv = document.createElement('div');
-    iconDiv.className = 'drill-icon';
-    for(let i=0; i<4; i++) {
-        iconDiv.appendChild(document.createElement('div')).className = 'd-dot';
-    }
-    btn.appendChild(iconDiv);
+    // Number of balls the robot plays (active balls of the selected level; variants do not count)
+    const balls = document.createElement('div');
+    balls.className = 'drill-balls';
+    const n = currentDrills[key] ? activeBalls(currentDrills[key][levelFor(key)]) : 0;
+    balls.textContent = n;
+    balls.title = `${n} ball${n === 1 ? '' : 's'}`;
+    btn.appendChild(balls);
 
     const span = document.createElement('span');
     span.textContent = label;

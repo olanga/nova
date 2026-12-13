@@ -1,3 +1,4 @@
+import { KEYS } from './constants.js';
 import { 
     initData, 
     setLevel, 
@@ -139,6 +140,13 @@ window.toggleDebugLog = () => {
 
 // Remote button (game controller), experimental
 window.toggleRemote = () => setRemoteOn(!remoteIsOn());
+
+// Test ball with reps: off = Test ball plays 1 ball, on = as many as the ball's Reps
+window.toggleTestReps = () => {
+    let on = false;
+    try { on = localStorage.getItem(KEYS.testReps) !== '1'; localStorage.setItem(KEYS.testReps, on ? '1' : '0'); } catch (e) { /* not saved */ }
+    document.getElementById('switch-testreps').classList.toggle('on', on);
+};
 
 // Countdown before a drill starts: - / + buttons on the Settings screen (0 - 5 s)
 window.stepCountdown = (delta) => {
