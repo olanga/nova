@@ -1,6 +1,6 @@
 import { KEYS, MAX_BALLS } from './constants.js';
 import { currentDrills, selectedLevel, levelFor, runMode, appStats, setLastPlayed, countdownSeconds,
-         currentCollectionId, getCollectionSettings } from './state.js';
+         currentCollectionId, getCollectionSettings, recordPlayed } from './state.js';
 import { sendPacket, packBall, bleState } from './bluetooth.js';
 import { log, showToast, clamp, toggleBodyScroll } from './utils.js';
 import { updateStatsUI, updateLastPlayedHighlight } from './ui.js';
@@ -29,6 +29,7 @@ let lastCombo = 0;          // repetition (0-based) of the latest ball report in
 // Ball reports from the robot (one after every ball): statistics count balls really thrown
 let packetBalls = 0;        // balls the robot reported for the current packet
 let countBalls = false;     // true for normal drills (not the editor's test drill)
+let pendingRecent = null;   // drill to put into Last played drills when its first ball is thrown
 let lastBallAt = 0;         // time of the latest ball report
 let doneDelay = 100;        // measured: last ball -> robot's "done" (ms), for the pause correction
 
@@ -168,6 +169,7 @@ export function startDrillSequence(drillName) {
     
     // --- NEW: SAVE LAST PLAYED STATE ---
     setLastPlayed(drillName);
+    pendingRecent = { key: drillName, level: levelFor(drillName), from: currentCollectionId };
     updateLastPlayedHighlight();
 
     // --- LOCK SCROLL ON START ---
@@ -364,6 +366,10 @@ export function handleBall({ combo, count }) {
         if (c) c.textContent = `${Math.min(count, testBall.reps)} / ${testBall.reps}`;
     }
     if (count > packetBalls) {
+        if (countBalls && pendingRecent) {          // the drill really played: Last played drills
+            recordPlayed(pendingRecent.key, pendingRecent.level, pendingRecent.from);
+            pendingRecent = null;
+        }
         if (countBalls) {
             appStats.balls += count - packetBalls;
             localStorage.setItem(KEYS.stats, JSON.stringify(appStats));
@@ -609,21 +615,60 @@ export function stopRun() {
     ui.overlay.classList.remove('open');
     if (ui.testOverlay) ui.testOverlay.classList.remove('open');
     document.querySelectorAll('.btn-drill').forEach(b => b.classList.remove('running'));
+    pendingRecent = null;
+    // Last played drills is redrawn only now, so a running drill's button does not jump away
+    document.dispatchEvent(new CustomEvent('run-ended'));
     
     // Stop command (rejects if the robot is already disconnected)
     sendPacket([0x80,1,0,1]).catch(() => {});
     log("Drill Stopped");
 }
 
-// Remote game-controller button (js/remote.js): during the countdown it skips it,
-// during a drill it pauses / resumes. Test drill and no drill: nothing happens.
-// Returns what it did, or null.
+// Remote key (js/remote.js): during the countdown it skips it,
+// during a drill, Test drill or Test ball it pauses / resumes. Returns what it did, or null.
 export function remoteButton() {
-    if (isTestMode) return null;
+    if (isTestMode) {
+        // Test drill / Test ball: pause and resume too (the window shows PAUSED)
+        if (!isRunning) return null;
+        togglePause();
+        markTestPaused(isPaused);
+        return isPaused ? 'paused' : 'resumed';
+    }
     if (!ui.overlay.classList.contains('open')) return null;
     if (!isRunning) { skipCountdown(); return 'skipped'; }
     togglePause();
     return isPaused ? 'paused' : 'resumed';
+}
+
+// Remote "pause" / "resume" only (MQTT): does nothing when the drill is already in that state
+export function remotePause() {
+    if (!isRunning || isPaused) return false;
+    if (!isTestMode && !ui.overlay.classList.contains('open')) return false;
+    togglePause();
+    if (isTestMode) markTestPaused(true);
+    return true;
+}
+
+export function remoteResume() {
+    if (!isRunning || !isPaused) return false;
+    if (!isTestMode && !ui.overlay.classList.contains('open')) return false;
+    togglePause();
+    if (isTestMode) markTestPaused(false);
+    return true;
+}
+
+// Remote "stop": drill, countdown, Test drill or Test ball
+export function remoteStop() {
+    if (!isRunActive()) return false;
+    stopRun();
+    return true;
+}
+
+function markTestPaused(paused) {
+    const t = document.getElementById('test-title');
+    if (!t) return;
+    if (paused) { t.dataset.title = t.textContent; t.textContent = 'PAUSED'; }
+    else if (t.dataset.title) { t.textContent = t.dataset.title; delete t.dataset.title; }
 }
 
 // --- NEW FUNCTION: Skip Countdown ---

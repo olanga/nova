@@ -110,7 +110,7 @@ export function importCollectionsCsv(csvText) {
             }
 
             // own collections / Imported drills: find by name or create
-            let col = collections.find(c => c.type !== 'nova' && c.name.toLowerCase() === set.name.toLowerCase());
+            let col = collections.find(c => c.type !== 'nova' && c.type !== 'recent' && c.name.toLowerCase() === set.name.toLowerCase());
             if (!col) {
                 if (collections.length >= MAX_COLLECTIONS) { r.noCollection++; return; }
                 const res = createCollection(set.name);
@@ -192,6 +192,7 @@ export function exportCollectionsCsv(onlyId = null) {
 
     const list = onlyId ? collections.filter(c => c.id === onlyId) : collections;
     list.forEach(col => {
+        if (col.type === 'recent') return;   // Last played drills only points to drills of other collections
         if (col.type === 'nova') {
             const label = col.id.charAt(0).toUpperCase() + col.id.slice(1);
             collectionDrills(col.id).forEach(({ key }) => {

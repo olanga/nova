@@ -16,13 +16,15 @@ import {
     lastPlayedDrill,
     getSessionSummary,
     goalMinutes,
-    levelFor
+    levelFor,
+    setLevel
 } from './state.js';
 import { currentActiveSeconds } from './runner.js';
-import { startDrag, endDrag, dragOverItem } from './reorder.js';
+import { handleDrag } from './reorder.js';
 import { KEYS } from './constants.js';
 import { bleState } from './bluetooth.js';
-import { showToast, formatDuration, askText, playGoalChime, activeBalls } from './utils.js'; 
+import { showToast, formatDuration, askText, playGoalChime, activeBalls } from './utils.js';
+import { getRecentMax } from './state.js';
 import { openEditor } from './editor.js';
 import { makeSwipeable } from './swipe.js';
 
@@ -70,6 +72,28 @@ export function renderDrillButtons() {
     const col = getCollection(currentCollectionId);
     if (!col) return;
 
+    if (col.type === 'recent') {
+        const items = collectionDrills(col.id);
+        items.forEach(item => {
+            const nova = !item.key.startsWith('cust_');
+            const label = nova ? formatDrillName(item.key) : item.name;
+            const from = getCollection(item.from);
+            const sub = (from ? from.name + ' · ' : '') + whenPlayed(item.at);
+            createButton(container, item.key, label, false, col.id, { level: item.level, sub, levelTag: nova });
+        });
+        if (!items.length) {
+            const empty = document.createElement('div');
+            empty.className = 'recent-empty';
+            empty.innerHTML = '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>'
+                + '<b>No drills played yet</b><span></span>';
+            empty.querySelector('span').textContent =
+                `Drills you play appear here, newest on top. The last ${getRecentMax()} are kept (change it in Settings).`;
+            container.appendChild(empty);
+        }
+        updateLastPlayedHighlight();
+        return;
+    }
+
     collectionDrills(col.id).forEach(item => {
         const label = col.type === 'nova' ? formatDrillName(item.key) : item.name;
         createButton(container, item.key, label, true, col.id);
@@ -95,21 +119,50 @@ export function updateLastPlayedHighlight() {
     }
 }
 
-function createButton(container, key, label, allowSort, category) {
+// When a drill was played, for Last played drills: "today 18:05", "yesterday 19:12", "16 Dec"
+function whenPlayed(at) {
+    const d = new Date(at), now = new Date();
+    const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((day(now) - day(d)) / 86400000);
+    if (diff === 0) return 'today ' + time;
+    if (diff === 1) return 'yesterday ' + time;
+    return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+
+// recent: { level, sub, levelTag } for an entry of Last played drills (own level, no reordering or swipe)
+function createButton(container, key, label, allowSort, category, recent = null) {
     const btn = document.createElement('button');
-    btn.className = 'btn-drill';
+    btn.className = 'btn-drill' + (recent ? ' recent' : '');
     btn.dataset.key = key;
+    if (recent) btn.dataset.level = recent.level;
+    const lvl = recent ? recent.level : levelFor(key);
     
     // Number of balls the robot plays (active balls of the selected level; variants do not count)
     const balls = document.createElement('div');
     balls.className = 'drill-balls';
-    const n = currentDrills[key] ? activeBalls(currentDrills[key][levelFor(key)]) : 0;
+    const n = currentDrills[key] ? activeBalls(currentDrills[key][lvl]) : 0;
     balls.textContent = n;
     balls.title = `${n} ball${n === 1 ? '' : 's'}`;
     btn.appendChild(balls);
 
     const span = document.createElement('span');
-    span.textContent = label;
+    if (recent) {
+        span.className = 'recent-text';
+        const name = document.createElement('span');
+        name.className = 'recent-name';
+        name.textContent = label;
+        if (recent.levelTag) {
+            const tag = document.createElement('i');
+            tag.className = 'recent-level';
+            tag.textContent = 'L' + recent.level;
+            name.appendChild(tag);
+        }
+        const sub = document.createElement('span');
+        sub.className = 'recent-sub';
+        sub.textContent = recent.sub;
+        span.append(name, sub);
+    } else span.textContent = label;
     btn.appendChild(span);
 
     if (currentDrills[key] && currentDrills[key].random) {
@@ -125,29 +178,7 @@ function createButton(container, key, label, allowSort, category) {
         grip.innerHTML = '≡'; 
         grip.title = "Drag to reorder";
         
-        btn.draggable = false; 
-
-        const enableDrag = () => { btn.draggable = true; };
-        const disableDrag = () => { btn.draggable = false; };
-
-        grip.addEventListener('mousedown', enableDrag);
-        grip.addEventListener('touchstart', enableDrag, {passive: true});
-        grip.addEventListener('mouseup', disableDrag);
-        grip.addEventListener('mouseleave', disableDrag);
-        grip.addEventListener('touchend', disableDrag);
-
-        btn.addEventListener('dragstart', (e) => startDrag(e, btn, key));
-
-        btn.addEventListener('dragend', () => {
-            endDrag(btn);
-            btn.draggable = false; 
-            handleReorder(container, category);
-        });
-        
-        btn.addEventListener('dragover', (e) => {
-            e.preventDefault(); 
-            dragOverItem(e, container, container.querySelector('.dragging'), btn);
-        });
+        handleDrag(grip, btn, container, '.btn-drill', () => handleReorder(container, category));
 
         grip.onclick = (e) => e.stopPropagation();
         btn.appendChild(grip);
@@ -180,6 +211,7 @@ function createButton(container, key, label, allowSort, category) {
         pressTimer = setTimeout(() => {
             longPressFired = true;
             if (navigator.vibrate) navigator.vibrate(50);
+            if (recent) setLevel(recent.level);   // edit the level that was played
             openEditor(key);
         }, 600);
     };
@@ -222,7 +254,7 @@ function createButton(container, key, label, allowSort, category) {
     btn.addEventListener('touchcancel', cancel);
 
     // Own drills can be deleted by swiping left (after a confirmation); Nova drills cannot
-    if (key.startsWith('cust_')) makeSwipeable(btn, () => askDeleteDrill(key));
+    if (key.startsWith('cust_') && !recent) makeSwipeable(btn, () => askDeleteDrill(key));
 
     container.appendChild(btn);
 }

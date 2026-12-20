@@ -2,6 +2,9 @@ import { KEYS } from './constants.js';
 import { 
     initData, 
     setLevel, 
+    getRecentMax,
+    setRecentMax,
+    clearRecent,
     setMode, 
     resetStats, 
     factoryReset,
@@ -42,7 +45,6 @@ import {
 } from './ui.js';
 
 import { showToast, unlockAudio } from './utils.js';
-import { remoteIsOn, setRemoteOn, initRemote } from './remote.js';
 import { initScreens, renderAll, chooseLevel, chooseMode, commitRunInputs } from './screens.js';
 
 import { 
@@ -55,6 +57,8 @@ import {
 } from './runner.js';
 
 import { downloadDrill } from './cloud.js';
+import { remoteIsOn, setRemoteOn, initRemote } from './remote.js';
+import { mqttIsOn, setMqttOn, setMqttField, mqttReconnect, initMqtt, setMqttRemote, setMqttReport, sendTestReport, mqttRemoteOn, mqttReportOn } from './mqtt.js';
 import { importCollectionsCsv, exportCollectionsCsv } from './csv.js';
 import { sanitizeSteps, cleanName } from './validate.js';
 
@@ -65,8 +69,9 @@ document.addEventListener('DOMContentLoaded', () => {
     initScreens();
     updateStatsUI();
     setupEventListeners();
-    showGoalValue();
     initRemote();
+    initMqtt();
+    showGoalValue();
     // Goal field: Enter / Done closes the keyboard, and so does a tap anywhere else
     const goalInput = document.getElementById('goal-input');
     goalInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') goalInput.blur(); });
@@ -138,10 +143,18 @@ window.toggleDebugLog = () => {
     if (sw) sw.classList.toggle('on', !!box && box.style.display === 'block');
 };
 
-// Remote button (game controller), experimental
+// Test ball with reps: off = Test ball plays 1 ball, on = as many as the ball's Reps
+// Remote key (Enter from a Bluetooth remote), experimental
 window.toggleRemote = () => setRemoteOn(!remoteIsOn());
 
-// Test ball with reps: off = Test ball plays 1 ball, on = as many as the ball's Reps
+// MQTT remote, experimental
+window.toggleMqtt = () => setMqttOn(!mqttIsOn());
+window.setMqttField = (name, value) => setMqttField(name, value);
+window.mqttReconnect = () => mqttReconnect();
+window.toggleMqttRemote = () => setMqttRemote(!mqttRemoteOn());
+window.toggleMqttReport = () => setMqttReport(!mqttReportOn());
+window.sendTestReport = () => sendTestReport();
+
 window.toggleTestReps = () => {
     let on = false;
     try { on = localStorage.getItem(KEYS.testReps) !== '1'; localStorage.setItem(KEYS.testReps, on ? '1' : '0'); } catch (e) { /* not saved */ }
@@ -149,6 +162,16 @@ window.toggleTestReps = () => {
 };
 
 // Countdown before a drill starts: - / + buttons on the Settings screen (0 - 5 s)
+// Last played drills: how many are kept, and clearing the list
+window.stepRecentMax = (delta) => {
+    const v = Math.max(0, Math.round((getRecentMax() + delta * 5) / 5) * 5);   // Off, 5, 10 … 50
+    document.getElementById('recent-max-value').textContent = setRecentMax(v) || 'Off';
+    renderAll();
+};
+window.clearRecent = () => document.getElementById('clear-recent-modal').classList.add('open');
+window.closeClearRecent = () => document.getElementById('clear-recent-modal').classList.remove('open');
+window.performClearRecent = () => { window.closeClearRecent(); clearRecent(); renderAll(); showToast('Last played drills cleared'); };
+
 window.stepCountdown = (delta) => {
     const v = setCountdownSeconds((countdownSeconds || 0) + delta);
     document.getElementById('countdown-value').textContent = v;
@@ -212,6 +235,7 @@ window.handleDrillClick = (key, btn) => {
     commitRunInputs();   // empty or invalid Count / Time / Pause fields are corrected before the start
     document.querySelectorAll('.btn-drill').forEach(b => b.classList.remove('running'));
     btn.classList.add('running');
+    if (btn.dataset.level) setLevel(Number(btn.dataset.level));   // Last played drills: the level that was played
     startDrillSequence(key);
 };
 

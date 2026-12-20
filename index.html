@@ -55,7 +55,7 @@
 
     <div class="footer-row">
         <div id="stats-display">Balls: 0 | Drills: 0</div>
-        <div class="app-version">v.3.1.4</div>
+        <div class="app-version">v.3.5.1</div>
     </div>
 
     </div><!-- /screen-home -->
@@ -149,23 +149,45 @@
             <div class="set-item"><div>Session goal (min)<div class="set-sub">Tone when reached. 0 = no goal</div></div>
                 <input id="goal-input" class="goal-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="0" autocomplete="off" enterkeyhint="done" aria-label="Session goal in minutes" oninput="window.goalTyped(this)" onblur="window.goalDone()">
             </div>
-            <div class="set-item" onclick="window.toggleRemote()"><div>Remote button (experimental)<div class="set-sub">Game controller: pause or resume</div></div><span class="switch" id="switch-remote"></span></div>
+            <div class="set-item"><div>Last played drills<div class="set-sub">How many drills the Last played drills collection keeps (5–50). Off hides it.</div></div>
+                <div class="stepper">
+                    <button onclick="window.stepRecentMax(-1)" aria-label="Fewer">−</button>
+                    <b id="recent-max-value">20</b>
+                    <button onclick="window.stepRecentMax(1)" aria-label="More">+</button>
+                </div>
+            </div>
+            <div class="set-item" onclick="window.toggleRemote()"><div>Remote key (experimental)<div class="set-sub">Bluetooth remote sending F9 (Android, with Key Mapper) or a media remote's Play/Pause: pause, resume, stop</div></div><span class="switch" id="switch-remote"></span></div>
+            <div class="set-item" onclick="window.toggleMqtt()"><div>MQTT (experimental)<div class="set-sub">Remote control and session report through a MQTT broker, for example for Home Assistant</div></div><span class="switch" id="switch-mqtt"></span></div>
             <div class="set-item" onclick="window.toggleTestReps()"><div>Test ball with reps<div class="set-sub">Off: Test ball plays 1 ball. On: as many balls as the ball's Reps.</div></div><span class="switch" id="switch-testreps"></span></div>
             <div class="set-item" onclick="window.toggleDebugLog()">Debug log <span class="switch" id="switch-debug"></span></div>
         </div>
-        <div class="remote-card" id="remote-card" hidden>
-            <div class="remote-state"><span class="remote-dot" id="remote-dot"></span><span id="remote-title">No controller found</span></div>
-            <div class="set-sub" id="remote-name"></div>
-            <div class="remote-rows">
-                <div><b>1 press</b><span>Pause, or resume</span></div>
-                <div><b>In the countdown</b><span>Skip it</span></div>
+
+        <div id="mqtt-settings" hidden>
+            <div class="set-sec">MQTT broker</div>
+            <div class="set-grp">
+                <div class="mqtt-status"><span id="mqtt-dot" class="mqtt-dot"></span><div><div id="mqtt-title" class="mqtt-title">Not connected</div><div id="mqtt-sub" class="mqtt-sub"></div></div><button type="button" class="mqtt-btn" onclick="window.mqttReconnect()">Reconnect</button></div>
+                <div class="mqtt-field"><label for="mqtt-url">Broker address</label><input id="mqtt-url" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="wss://test.mosquitto.org:8081" inputmode="url" onchange="window.setMqttField('url', this.value)"><div class="mqtt-hint" id="mqtt-url-hint"></div></div>
+                <div class="mqtt-field"><label for="mqtt-user">Username (optional)</label><input id="mqtt-user" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="window.setMqttField('user', this.value)"></div>
+                <div class="mqtt-field"><label for="mqtt-pass">Password (optional)</label><input id="mqtt-pass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="window.setMqttField('pass', this.value)"><div class="mqtt-hint">Kept in this browser only.</div></div>
             </div>
-            <div class="set-sub">Any button works. Nothing happens when no drill is running. The page has to stay open and in front.</div>
+            <div class="set-sec">Remote control</div>
+            <div class="set-grp">
+                <div class="set-item" onclick="window.toggleMqttRemote()"><div>Remote control<div class="set-sub">Pause, resume, stop and toggle by messages</div></div><span class="switch" id="switch-mqtt-remote"></span></div>
+                <div class="set-item" onclick="window.openMqttTexts()"><div>Topic and message texts (MQTT)<div class="set-sub" id="mqtt-remote-sum"></div></div><span class="chev">›</span></div>
+            </div>
+            <div class="set-sec">Session report</div>
+            <div class="set-grp">
+                <div class="set-item" onclick="window.toggleMqttReport()"><div>Send session report (MQTT)<div class="set-sub">When you press Disconnect or the robot drops the connection, Nova sends the balls and the training time</div></div><span class="switch" id="switch-mqtt-report"></span></div>
+                <div class="mqtt-status" id="report-status"><span id="report-icon" class="report-icon" aria-hidden="true"></span><div><div id="report-title" class="mqtt-title">No report sent yet</div><div id="report-sub" class="mqtt-sub"></div></div><button type="button" class="mqtt-btn" onclick="window.sendTestReport()">Send test</button></div>
+                <div class="mqtt-field"><label for="mqtt-reportTopic">Topic</label><input id="mqtt-reportTopic" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="window.setMqttField('reportTopic', this.value)"><div class="mqtt-hint">Nova sends the report to this topic.</div></div>
+            </div>
+            <div class="mqtt-note">Report: <code>{"balls": 245, "training_s": 1680, "start": "…"}</code>. training_s = seconds the robot was playing drills, start = when you connected. No report when no ball was played. If the broker can&#39;t be reached, Nova keeps up to the 10 latest reports and sends them with the next connection.</div>
         </div>
 
         <div class="set-sec">Data</div>
         <div class="set-grp">
             <div class="set-item" onclick="window.openStats()">Statistics<span class="chev">›</span></div>
+            <div class="set-item" onclick="window.clearRecent()"><div>Clear last played drills<div class="set-sub">Empties the Last played drills collection. Your drills stay.</div></div></div>
             <div class="set-item" onclick="resetStats()">Reset statistics</div>
             <div class="set-item set-danger" onclick="factoryReset()">Factory reset</div>
         </div>
@@ -176,6 +198,27 @@
         </div>
         <div class="set-version" id="settings-version"></div>
     </div><!-- /screen-settings -->
+
+    <div id="screen-mqtt" class="hidden">
+        <div class="topbar">
+            <button class="btn-home" onclick="window.closeMqttTexts()" aria-label="Back">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 5 8 12 15 19"/></svg>
+            </button>
+            <div class="topbar-title"><h1>Remote control (MQTT)</h1></div>
+            <div class="topbar-spacer"></div>
+        </div>
+        <div class="set-grp">
+            <div class="mqtt-field"><label for="mqtt-topic">Topic</label><input id="mqtt-topic" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="window.setMqttField('topic', this.value)"><div class="mqtt-hint">Nova listens to this topic.</div></div>
+        </div>
+        <div class="set-sec">Message text for each action</div>
+        <div class="set-grp">
+            <div class="mqtt-pay"><label for="mqtt-pause">Pause<span>Pauses the drill</span></label><input id="mqtt-pause" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="window.setMqttField('pause', this.value)"></div>
+            <div class="mqtt-pay"><label for="mqtt-resume">Resume<span>Continues after a pause</span></label><input id="mqtt-resume" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="window.setMqttField('resume', this.value)"></div>
+            <div class="mqtt-pay"><label for="mqtt-stop">Stop<span>Stops a drill, Test drill or Test ball</span></label><input id="mqtt-stop" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="window.setMqttField('stop', this.value)"></div>
+            <div class="mqtt-pay"><label for="mqtt-toggle">Toggle<span>One button: pause, or resume if paused. Skips the countdown.</span></label><input id="mqtt-toggle" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="window.setMqttField('toggle', this.value)"></div>
+        </div>
+        <div class="mqtt-note">An action runs when the message text on the topic equals its text here. Case and spaces are ignored. JSON with an &quot;action&quot; field (Zigbee2MQTT) works too. Leave one empty to switch that action off.</div>
+    </div>
 
     <div id="screen-stats" class="hidden">
         <div class="topbar">
@@ -352,6 +395,22 @@
         </div>
         <div class="modal-footer">
              <button class="btn-modal btn-save" onclick="window.performSaveAs()">Save Drill</button>
+        </div>
+    </div>
+</div>
+
+<div id="clear-recent-modal" class="modal-overlay">
+    <div class="modal" style="height:auto; width:90%; max-width:360px;">
+        <div class="modal-header">
+            <div class="modal-title">Clear last played drills?</div>
+            <div class="modal-close" onclick="window.closeClearRecent()">×</div>
+        </div>
+        <div class="modal-body share-body">
+            <p>The <b>Last played drills</b> list is emptied. The drills themselves stay in their collections.</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-modal btn-save-as" onclick="window.closeClearRecent()">Cancel</button>
+            <button class="btn-modal btn-delete-confirm" onclick="window.performClearRecent()">Clear</button>
         </div>
     </div>
 </div>

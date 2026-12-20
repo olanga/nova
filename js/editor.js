@@ -1,4 +1,4 @@
-import { currentDrills, userCustomDrills, levelFor, saveDrillsToStorage, saveCollections, collections, currentCollectionId, getCollection, findUserDrill, makeDrillKey, createCollection, validateCollectionName, COLLECTION_NAME_MAX, calculateRPMs, reverseCalculate } from './state.js';
+import { renameRecentKey, currentDrills, userCustomDrills, levelFor, saveDrillsToStorage, saveCollections, collections, currentCollectionId, getCollection, findUserDrill, makeDrillKey, createCollection, validateCollectionName, COLLECTION_NAME_MAX, calculateRPMs, reverseCalculate } from './state.js';
 import { SPIN_LIMITS, MAX_COLLECTIONS, MAX_DRILLS_PER_COLLECTION, MAX_BALLS, KEYS } from './constants.js';
 import { sendPacket, packBall, bleState } from './bluetooth.js';
 import { showToast, clamp, toggleBodyScroll, askText } from './utils.js';
@@ -425,7 +425,7 @@ window.handleDeleteBall = (stepIdx, optIdx) => {
 // --- Save As: pick the target collection from a list ---
 
 function targetCollections() {
-    return collections.filter(c => c.type !== 'nova');   // Nova collections take no new drills
+    return collections.filter(c => c.type !== 'nova' && c.type !== 'recent');   // these take no new drills
 }
 
 function renderSaveAsList() {
@@ -483,7 +483,7 @@ function suggestCopyName() {
 window.handleSaveAsDrill = () => {
     // Default target: the collection you are in, otherwise the first one with room
     const open = getCollection(currentCollectionId);
-    const hasRoom = (c) => c && c.type !== 'nova' && (userCustomDrills[c.id] || []).length < MAX_DRILLS_PER_COLLECTION;
+    const hasRoom = (c) => c && c.type !== 'nova' && c.type !== 'recent' && (userCustomDrills[c.id] || []).length < MAX_DRILLS_PER_COLLECTION;
     const fallback = targetCollections().find(hasRoom);
     selectedSaveCat = hasRoom(open) ? open.id : (fallback ? fallback.id : null);
 
@@ -569,6 +569,7 @@ window.handleRenameDrill = async () => {
         entry.key = newKey;
         currentDrills[newKey] = currentDrills[editingDrillKey];
         delete currentDrills[editingDrillKey];
+        renameRecentKey(editingDrillKey, newKey);   // Last played drills follows the new name
 
         editingDrillKey = newKey;
         saveCollections(); 

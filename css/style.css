@@ -471,6 +471,10 @@ input[type="number"]:disabled { opacity: 0.5; cursor: not-allowed; color: var(--
     padding-left: 10px;
     flex-shrink: 0;
     transition: opacity 0.2s;
+    touch-action: none;              /* a finger on the handle drags the row instead of scrolling the page */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
 .drill-grab-handle:hover {
@@ -1337,16 +1341,6 @@ input, textarea, [contenteditable="true"], .share-code, .log-box {
 .goal-input:focus { border-color: var(--primary); }
 .goal-input::placeholder { color: var(--text-light); font-weight: 600; opacity: 0.6; }
 
-/* --- Remote button (experimental) --- */
-.remote-card { background: var(--surface); border-radius: 16px; padding: 14px 16px; margin-top: 10px; box-shadow: 0 1px 3px var(--shadow); }
-.remote-card[hidden] { display: none; }
-.remote-state { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 700; color: var(--text); }
-.remote-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-light); opacity: 0.5; }
-.remote-dot.on { background: #00b894; opacity: 1; }
-.remote-rows { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.88rem; }
-.remote-rows div { display: flex; gap: 10px; }
-.remote-rows b { min-width: 130px; color: var(--text); }
-.remote-rows span { color: var(--text-light); }
 .set-item:has(> div > .set-sub) { padding-top: 8px; padding-bottom: 8px; }
 
 /* --- Statistics screen (training time history) --- */
@@ -1384,3 +1378,58 @@ input, textarea, [contenteditable="true"], .share-code, .log-box {
 
 /* Settings rows: keep the text clear of the switch / field on the right */
 .set-item > div:has(> .set-sub) { flex: 1; min-width: 0; padding-right: 14px; }
+
+
+/* --- MQTT remote (experimental) --- */
+.mqtt-status { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.mqtt-status > div { flex: 1; min-width: 0; }
+.mqtt-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+.mqtt-dot.connected { background: #00b894; }
+.mqtt-dot.connecting { background: #fdcb6e; }
+.mqtt-dot.error { background: var(--danger); }
+.mqtt-title { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+.mqtt-title.bad { color: var(--danger); }
+.mqtt-sub { font-size: 0.75rem; color: var(--text-light); margin-top: 2px; line-height: 1.35; overflow-wrap: anywhere; }
+.mqtt-btn { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--primary); background: var(--primary-dim); color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+.mqtt-field { padding: 10px 16px 11px; border-bottom: 1px solid var(--border); }
+.mqtt-field:last-child { border-bottom: none; }
+.mqtt-field label { display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-light); margin-bottom: 5px; }
+.mqtt-field input, .mqtt-pay input {
+    box-sizing: border-box; width: 100%; height: 40px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); padding: 0 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9rem; outline: none;
+}
+.mqtt-field input:focus, .mqtt-pay input:focus { border-color: var(--primary); }
+.mqtt-field input.bad { border-color: var(--danger); }
+.mqtt-hint { font-size: 0.75rem; color: var(--text-light); margin-top: 5px; line-height: 1.35; }
+.mqtt-hint.bad { color: var(--danger); }
+.mqtt-pay { display: flex; align-items: center; gap: 12px; padding: 9px 16px; min-height: 50px; border-bottom: 1px solid var(--border); }
+.mqtt-pay:last-child { border-bottom: none; }
+.mqtt-pay label { flex: 1; min-width: 0; font-size: 0.95rem; font-weight: 600; color: var(--text); }
+.mqtt-pay label span { display: block; font-size: 0.75rem; font-weight: 400; color: var(--text-light); margin-top: 2px; line-height: 1.35; }
+.mqtt-pay input { width: 128px; height: 38px; flex-shrink: 0; }
+.mqtt-note { margin: 8px 6px 0; font-size: 0.75rem; color: var(--text-light); line-height: 1.4; }
+
+/* --- MQTT session report --- */
+.report-icon { width: 12px; height: 12px; flex-shrink: 0; border-radius: 50%; background: var(--border); }
+.report-icon.sent { background: #00b894; }
+.report-icon.waiting { background: #fdcb6e; }
+.mqtt-note code { font-size: 0.72rem; overflow-wrap: anywhere; }
+#screen-mqtt .set-grp { margin-top: 12px; }
+#screen-mqtt .set-sec + .set-grp { margin-top: 0; }
+
+/* --- Last played drills --- */
+.collection-icon.recent { color: var(--primary); }
+.btn-drill.recent { min-height: 60px; padding-top: 8px; padding-bottom: 8px; }
+.btn-drill.recent .recent-text { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: left; }
+.btn-drill.recent .recent-name { display: flex; align-items: center; gap: 8px; }
+.btn-drill.recent .recent-level { font-style: normal; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.5px; padding: 2px 6px; border-radius: 8px;
+    background: var(--primary-dim); color: var(--primary); }
+.btn-drill.recent .recent-sub { font-size: 0.75rem; font-weight: 400; letter-spacing: 0; color: var(--text-light); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 30px 22px;
+    border: 2px dashed var(--border); border-radius: 14px; color: var(--text-light); }
+.recent-empty svg { color: var(--primary); margin-bottom: 4px; }
+.recent-empty b { font-size: 0.95rem; color: var(--text); }
+.recent-empty span { font-size: 0.8rem; line-height: 1.45; }
+
+/* Last played drills is pinned on top: an invisible space where the handle would be */
+.pinned-space { visibility: hidden; pointer-events: none; }

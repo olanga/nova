@@ -1,18 +1,19 @@
 // Home screen (list of collections) and collection screen (settings + drills of one collection).
-import { startDrag, endDrag, dragOverItem } from './reorder.js';
+import { handleDrag } from './reorder.js';
 import {
     collections, currentCollectionId, setCurrentCollectionId, getCollection, collectionDrills,
     getCollectionSettings, saveCollectionSettings, setLevel, setMode, createCollection,
     renameCollection, deleteCollection, reorderCollections, validateCollectionName, COLLECTION_NAME_MAX
 } from './state.js';
 import { MAX_COLLECTIONS, KEYS } from './constants.js';
-import { countdownSeconds } from './state.js';
+import { countdownSeconds, getRecentMax, recentIsOn } from './state.js';
 import { renderDrillButtons, updateDrillButtonStates, markActiveTheme } from './ui.js';
 import { isRunActive } from './runner.js';
 import { showToast, askText } from './utils.js';
 import { makeSwipeable } from './swipe.js';
-import { updateRemoteUI } from './remote.js';
 import { renderStats } from './stats.js';
+import { updateRemoteUI } from './remote.js';
+import { updateMqttUI } from './mqtt.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -24,13 +25,18 @@ export function renderHome() {
     list.innerHTML = '';
 
     collections.forEach(col => {
+        const pinned = col.type === 'recent';
+        if (pinned && !recentIsOn()) return;   // switched off in the Settings
         const row = document.createElement('button');
-        row.className = 'collection-row' + (col.type === 'nova' ? ' nova' : '');
+        row.className = 'collection-row' + (col.type === 'nova' ? ' nova' : '') + (pinned ? ' pinned' : '');
         row.onclick = () => openCollection(col.id);
 
         const icon = document.createElement('div');
         icon.className = 'collection-icon';
-        icon.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a1.5 1.5 0 011.5-1.5h4l2 2h8a1.5 1.5 0 011.5 1.5v8a1.5 1.5 0 01-1.5 1.5H5a1.5 1.5 0 01-1.5-1.5z"/></svg>';
+        icon.innerHTML = col.type === 'recent'
+            ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>'
+            : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a1.5 1.5 0 011.5-1.5h4l2 2h8a1.5 1.5 0 011.5 1.5v8a1.5 1.5 0 01-1.5 1.5H5a1.5 1.5 0 01-1.5-1.5z"/></svg>';
+        if (col.type === 'recent') icon.classList.add('recent');
         row.appendChild(icon);
 
         const name = document.createElement('span');
@@ -52,32 +58,24 @@ export function renderHome() {
         count.title = n === 1 ? '1 drill' : `${n} drills`;
         row.appendChild(count);
 
+        row.dataset.id = col.id;
+        if (pinned) {                                    // always on top: no handle, an empty space keeps the counts lined up
+            const space = document.createElement('div');
+            space.className = 'drill-grab-handle collection-grip pinned-space';
+            space.setAttribute('aria-hidden', 'true');
+            row.appendChild(space);
+            list.appendChild(row);
+            return;
+        }
+
         // Drag handle (same behaviour as for drills): only the handle starts a drag
         const grip = document.createElement('div');
         grip.className = 'drill-grab-handle collection-grip';
         grip.innerHTML = '≡';
         grip.title = 'Drag to reorder';
-        row.draggable = false;
-        const enableDrag = () => { row.draggable = true; };
-        const disableDrag = () => { row.draggable = false; };
-        grip.addEventListener('mousedown', enableDrag);
-        grip.addEventListener('touchstart', enableDrag, { passive: true });
-        grip.addEventListener('mouseup', disableDrag);
-        grip.addEventListener('mouseleave', disableDrag);
-        grip.addEventListener('touchend', disableDrag);
         grip.onclick = (e) => e.stopPropagation();
-
-        row.addEventListener('dragstart', (e) => startDrag(e, row, col.id));
-        row.addEventListener('dragend', () => {
-            endDrag(row);
-            row.draggable = false;
-            reorderCollections([...list.querySelectorAll('.collection-row')].map(r => r.dataset.id));
-        });
-        row.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            dragOverItem(e, list, list.querySelector('.dragging'), row);
-        });
-        row.dataset.id = col.id;
+        handleDrag(grip, row, list, '.collection-row:not(.pinned)',
+            () => reorderCollections([...list.querySelectorAll('.collection-row:not(.pinned)')].map(r => r.dataset.id)));
         if (col.type === 'user') makeSwipeable(row, () => askDeleteCollection(col.id));
         row.appendChild(grip);
 
@@ -108,6 +106,7 @@ function show(screen) {
     $('screen-collection').classList.toggle('hidden', screen !== 'collection');
     $('screen-settings').classList.toggle('hidden', screen !== 'settings');
     $('screen-stats').classList.toggle('hidden', screen !== 'stats');
+    $('screen-mqtt').classList.toggle('hidden', screen !== 'mqtt');
     window.scrollTo(0, 0);
 }
 
@@ -128,11 +127,14 @@ export function openCollection(id, push = true) {
     $('collection-title').classList.toggle('editable', col.type === 'user');
     $('collection-hint').textContent = col.type === 'user'
         ? 'Long press a drill to edit it. Swipe left to delete.'
-        : 'Long press a drill to edit it.';
+        : col.type === 'recent'
+            ? 'Newest on top. Long press a drill to edit it: changes go to the drill in its own collection.'
+            : 'Long press a drill to edit it.';
     $('collection-tag').classList.toggle('hidden', col.type !== 'nova');
     $('grp-difficulty').style.display = col.type === 'nova' ? 'flex' : 'none';
     // Only own collections can be renamed (delete: swipe on the home screen)
     $('btn-rename-collection').classList.toggle('hidden', col.type !== 'user');
+    $('btn-share-collection').classList.toggle('hidden', col.type === 'recent');   // nothing of its own to share
 
     const s = getCollectionSettings(id);
     setMode(s.mode);
@@ -198,8 +200,10 @@ window.performDeleteCollection = () => {
 export function openSettings(push = true) {
     $('settings-version').textContent = document.querySelector('#screen-home .app-version').textContent;
     $('countdown-value').textContent = countdownSeconds;
+    $('recent-max-value').textContent = getRecentMax() || 'Off';
     $('switch-debug').classList.toggle('on', $('log').style.display === 'block');
     updateRemoteUI();
+    updateMqttUI();
     let testReps = false;
     try { testReps = localStorage.getItem(KEYS.testReps) === '1'; } catch (e) { /* off */ }
     $('switch-testreps').classList.toggle('on', testReps);
@@ -226,6 +230,18 @@ export function openStats(push = true) {
     if (push) history.pushState({ stats: true }, '');
 }
 window.openStats = () => openStats();
+
+// MQTT remote control: topic and message texts (from Settings)
+export function openMqttTexts(push = true) {
+    updateMqttUI();
+    show('mqtt');
+    if (push) history.pushState({ mqtt: true }, '');
+}
+window.openMqttTexts = () => openMqttTexts();
+window.closeMqttTexts = () => {
+    if (history.state && history.state.mqtt) history.back();
+    else openSettings();
+};
 window.closeStats = () => {
     if (history.state && history.state.stats) history.back();
     else openSettings();
@@ -297,11 +313,18 @@ export function initScreens() {
             return;
         }
         if (e.state && e.state.stats) openStats(false);
+        else if (e.state && e.state.mqtt) openMqttTexts(false);
         else if (e.state && e.state.settings) openSettings(false);
         else if (id) openCollection(id, false); else showHome();
     });
 
     document.addEventListener('open-collection', (e) => openCollection(e.detail));
+    // Last played drills changes after a drill ran: redraw its list and the counts on the home screen
+    document.addEventListener('run-ended', () => {
+        const col = currentCollectionId && getCollection(currentCollectionId);
+        if (col && col.type === 'recent') renderDrillButtons();
+        renderHome();
+    });
     showHome();
 }
 

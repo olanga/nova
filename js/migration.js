@@ -17,12 +17,19 @@ export const BANKS = [
     { id: 'custom-c', name: 'Custom C' }
 ];
 
+// Built-in "Last played drills": drill references {key, level, from, at}, newest first
+export const RECENT_ID = 'recent';
+export function makeRecentCollection() {
+    return { id: RECENT_ID, name: 'Last played drills', type: 'recent', drills: [] };
+}
+
 export function makeDefaultCollections() {
     const list = NOVA_COLLECTIONS.map(c => ({
         id: c.id, name: c.name, type: 'nova',
         drills: CATEGORIES[c.id].map(key => ({ key }))
     }));
     list.push({ id: 'imported', name: 'Imported drills', type: 'imported', drills: [] });
+    list.unshift(makeRecentCollection());
     return list;
 }
 
