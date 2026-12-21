@@ -26,6 +26,22 @@ This tool can be used as a replacement for the original app, removing the requir
 
   * visit https://github.com/elton-bt/nova
 
+**Docker:**
+
+  Pre-built images are available on the GitHub Container Registry:
+
+  ```bash
+  docker run -d -p 8080:80 ghcr.io/olanga/nova:latest
+  ```
+
+  Or build locally:
+
+  ```bash
+  docker build -t nova .
+  docker run -d -p 8080:80 nova
+  ```
+  Then open `http://localhost:8080` in your browser.
+
 **Requirements:**
 
   * **Android / desktop:** Chrome, Cromite or any other Chromium-based browser.
